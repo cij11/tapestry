@@ -52,7 +52,7 @@ export const brassKey: Cartridge = {
             renderable: { glyph: "$", name: "brass key" },
             portable: true,
           },
-          hooks: { onTake: "UnlockCellar" },
+          hooks: { onTake: "GrabKey", onUse: "UseKey" },
         },
         {
           id: "cellar_door",
@@ -268,15 +268,43 @@ export const brassKey: Cartridge = {
         },
       ],
     },
-    UnlockCellar: {
-      title: "UnlockCellar",
+    GrabKey: {
+      title: "GrabKey",
       steps: [
-        { kind: "command", command: "set", args: ["cellar_door.openable.locked", "false"] },
         { kind: "command", command: "set", args: ["$hasKey", "true"] },
         {
           kind: "line",
           speaker: "Narrator",
-          text: "The key is warm in your palm. Somewhere below, a lock ticks over.",
+          text: "Heavy iron, worn smooth. Hold it, then use it on a lock.",
+        },
+      ],
+    },
+    // Context-aware: the key does different things in hand vs. on a target — all
+    // decided by the script, no authored verbs.
+    UseKey: {
+      title: "UseKey",
+      steps: [
+        {
+          kind: "if",
+          cond: '$context == "hand"',
+          then: [
+            {
+              kind: "if",
+              cond: "target.openable",
+              then: [
+                { kind: "command", command: "set", args: ["target.openable.locked", "false"] },
+                {
+                  kind: "line",
+                  speaker: "Narrator",
+                  text: "The brass key bites, turns, and the lock gives.",
+                },
+              ],
+              else: [
+                { kind: "line", speaker: "Narrator", text: "The key finds nothing to turn here." },
+              ],
+            },
+          ],
+          else: [{ kind: "line", speaker: "Narrator", text: "A heavy brass key." }],
         },
       ],
     },

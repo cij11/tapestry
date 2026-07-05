@@ -8,6 +8,27 @@ It compiles to a **frozen `Cartridge` v1** artifact. That artifact is the contra
 with the "real" deterministic engine later — but tapestry never depends on that engine
 shifting under it. You author against v1; the engine grows on its own clock.
 
+## Run it on your phone (Android)
+
+Once this repo is pushed (public), GitHub Actions builds and deploys it to GitHub
+Pages automatically. Then, on your phone:
+
+1. Open **`https://cij11.github.io/tapestry/`** in **Chrome**.
+2. Menu (**⋮**) → **Install app** (or **Add to Home screen**).
+3. Launch it from your home screen — it runs **standalone and offline**, and updates
+   itself whenever the repo is pushed again.
+
+No app store, no APK, no account, no credentials. It's a PWA: the first visit caches
+everything, so it works with no signal (on a plane, in a car).
+
+**Other ways to run it**
+- **Local network (for development):** `pnpm install && pnpm --filter @tapestry/app dev --host`,
+  then open the printed `http://<LAN-IP>:5173/tapestry/` on a phone on the same wifi.
+  (Plays in-browser, but a *true* install needs HTTPS — use the Pages URL for that.)
+- **Any static host:** `pnpm --filter @tapestry/app build` and serve `apps/app/dist/`.
+- **APK (optional):** wrap the deployed PWA with [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap)
+  into a TWA if you want a sideloadable file. Overkill vs. the PWA install above.
+
 ## Two ideas
 
 **1. Two runtimes, one artifact.**

@@ -457,3 +457,31 @@ pre.ascii {
   color: var(--dim);
   font-size: 12px;
 }
+
+/* Inventory bar */
+.inv {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+  background: #14110d;
+}
+.inv[hidden] {
+  display: none;
+}
+.inv-chip {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.inv-chip.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}

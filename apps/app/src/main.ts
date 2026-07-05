@@ -29,6 +29,7 @@ app.innerHTML = `
         <button class="dbtn down" data-dir="down">▼</button>
       </div>
     </div>
+    <div class="inv" id="inv" hidden></div>
     <div class="log" id="log"></div>
   </div>
   <div class="panel" data-panel="rooms"><div class="pad" id="rooms"></div></div>
@@ -142,6 +143,21 @@ function renderHud(): void {
   el("#hud-hp").textContent =
     `${"♥".repeat(Math.max(0, s.hp))}${"·".repeat(Math.max(0, s.maxHp - s.hp))}`;
   el("#hud-keys").textContent = `⌸ ${s.items.length}`;
+  renderInv();
+}
+
+function renderInv(): void {
+  const host = el("#inv");
+  const items = game.inventory();
+  host.hidden = items.length === 0;
+  host.replaceChildren();
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.className = `inv-chip${it.held ? " on" : ""}`;
+    b.textContent = `${it.held ? "✋ " : ""}${it.name}`;
+    b.addEventListener("click", () => game.toggleHold(it.id));
+    host.append(b);
+  }
 }
 
 // The Rooms tab is a live RoomEditor mounted above; no render function needed.

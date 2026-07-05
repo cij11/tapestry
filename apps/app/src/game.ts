@@ -25,6 +25,7 @@ export interface Snapshot {
   roomId: string;
   player: Live;
   worlds: Record<string, Live[]>;
+  carried: Live[];
   seq: number;
 }
 
@@ -41,6 +42,8 @@ export class Game {
   private seq = 0;
   busy = false;
   private walking = false;
+  private carried = new Map<string, Live>();
+  private useTarget?: Live;
   onChange: (() => void) | null = null;
 
   constructor(cart: Cartridge, present: Presenter) {
@@ -53,6 +56,7 @@ export class Game {
     this.vars = structuredClone(this.cart.vars ?? {});
     this.player = this.makePlayer();
     this.worlds.clear();
+    this.carried.clear();
     this.seq = 0;
     await this.enterRoom(this.cart.entry.room);
   }
@@ -68,6 +72,8 @@ export class Game {
       for (const e of list) m.set(e.id, e);
       this.worlds.set(rid, m);
     }
+    this.carried = new Map();
+    for (const e of s.carried ?? []) this.carried.set(e.id, e);
     this.present.redraw();
     this.present.hud();
   }
@@ -80,6 +86,7 @@ export class Game {
       roomId: this.roomId,
       player: structuredClone(this.player),
       worlds,
+      carried: structuredClone([...this.carried.values()]),
       seq: this.seq,
     };
   }
@@ -117,14 +124,54 @@ export class Game {
     return [...this.roomLive(this.roomId).values()].filter((e) => !e.removed);
   }
 
-  status(): { room: string; hp: number; maxHp: number; items: string[] } {
+  status(): { room: string; hp: number; maxHp: number; items: string[]; held?: string } {
     const m = this.player.components.mortal;
     return {
       room: this.currentRoom()?.id ?? this.roomId,
       hp: m?.hp ?? 0,
       maxHp: this.playerMaxHp,
       items: this.player.components.inventory?.items ?? [],
+      held: this.player.components.inventory?.held,
     };
+  }
+
+  inventory(): Array<{ id: string; name: string; held: boolean }> {
+    const inv = this.player.components.inventory;
+    if (!inv) return [];
+    return inv.items.map((id) => ({
+      id,
+      name: this.carried.get(id)?.components.renderable?.name ?? id,
+      held: inv.held === id,
+    }));
+  }
+
+  toggleHold(id: string): void {
+    const inv = this.player.components.inventory;
+    if (!inv) return;
+    this.setHeld(inv.held === id ? undefined : id);
+  }
+
+  setHeld(id: string | undefined): void {
+    const inv = this.player.components.inventory;
+    if (!inv) return;
+    inv.held = id;
+    this.present.hud();
+    this.present.redraw();
+    this.change();
+  }
+
+  private heldEntity(): Live | undefined {
+    const id = this.player.components.inventory?.held;
+    return id ? this.carried.get(id) : undefined;
+  }
+
+  // Resolve a reference head to a live entity: self / player / target / held / id.
+  private resolveHead(head: string, self: Live | undefined): Live | undefined {
+    if (head === "self") return self;
+    if (head === "player") return this.player;
+    if (head === "target") return this.useTarget;
+    if (head === "held") return this.heldEntity();
+    return this.byId(head);
   }
 
   private byId(id: string): Live | undefined {
@@ -286,7 +333,8 @@ export class Game {
     if (e) {
       this.busy = true;
       try {
-        await this.bump(e, tx, ty);
+        if (this.heldEntity() && !e.removed) await this.useHeldOn(e);
+        else await this.bump(e, tx, ty);
       } finally {
         this.busy = false;
       }
@@ -340,6 +388,26 @@ export class Game {
         }
       }
     }
+  }
+
+  // Primary / "use held": run the held item's onUse with $context="hand" and
+  // `target` bound to the world entity. The scripting layer decides what happens
+  // (key→door unlocks, etc.) — no authored verb table.
+  private async useHeldOn(target: Live): Promise<void> {
+    const held = this.heldEntity();
+    if (!held) return;
+    this.useTarget = target;
+    this.vars.context = "hand";
+    const script = held.hooks?.onUse;
+    if (script) await this.runScript(script, held);
+    else
+      await this.present.line(
+        "Narrator",
+        `You try the ${held.components.renderable?.name ?? "item"}. Nothing happens.`,
+      );
+    delete this.vars.context;
+    this.useTarget = undefined;
+    this.setHeld(undefined);
   }
 
   private resolveHook(e: Live, hook: "onBump" | "onDeath" | "onTake"): string | undefined {
@@ -437,6 +505,7 @@ export class Game {
         const it = this.entityRef(a(0), self);
         if (it) {
           this.player.components.inventory?.items.push(it.id);
+          this.carried.set(it.id, it);
           it.removed = true;
           const p = it.components.position;
           if (p) this.present.floatText(p.x, p.y, "+", "var(--accent)");
@@ -569,7 +638,7 @@ export class Game {
 
   private pathGet(parts: string[], self: Live | undefined): unknown {
     const head = parts[0] ?? "";
-    const ent = head === "self" ? self : head === "player" ? this.player : this.byId(head);
+    const ent = this.resolveHead(head, self);
     if (!ent) return parts.length === 1 ? head : undefined;
     if (parts.length === 1) return ent.id;
     const seg1 = parts[1] ?? "";
@@ -591,7 +660,7 @@ export class Game {
     }
     const parts = target.split(".");
     const head = parts[0] ?? "";
-    const ent = head === "self" ? self : head === "player" ? this.player : this.byId(head);
+    const ent = this.resolveHead(head, self);
     if (!ent || parts.length < 2) return;
     const comps = ent.components as Dict;
     if (parts.length === 2) {
@@ -607,7 +676,7 @@ export class Game {
   }
 
   private entityRef(ref: string, self: Live | undefined): Live | undefined {
-    const direct = ref === "self" ? self : ref === "player" ? this.player : this.byId(ref);
+    const direct = this.resolveHead(ref, self);
     if (direct) return direct;
     const v = this.evalv(ref, self);
     if (typeof v === "string") return this.byId(v);

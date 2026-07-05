@@ -33,7 +33,7 @@ export interface Components {
   renderable?: { glyph: string; name?: string };
   solid?: true;
   portable?: true;
-  inventory?: { items: string[] };
+  inventory?: { items: string[]; held?: string };
   openable?: { open: boolean; locked: boolean };
   talks?: { script: string };
   mortal?: { hp: number; atk: number; hostile?: boolean; drops?: string };
@@ -43,7 +43,7 @@ export interface Components {
 }
 
 // ── Hooks (CAPPED at 8 — bind a script to an event) ────────────────────────────
-export type HookName = "onBump" | "onEnter" | "onTake" | "onDeath" | "onTurn" | "onFlag";
+export type HookName = "onBump" | "onEnter" | "onTake" | "onDeath" | "onTurn" | "onFlag" | "onUse";
 export type Hooks = Partial<Record<HookName, string>>; // → script title
 // 2 reserved slots.
 
