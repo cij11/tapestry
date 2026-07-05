@@ -28,7 +28,16 @@ test("play → restart → tabs stay usable; room editing works", async ({ page 
   await page.click("text=⊙ Select");
   await page.screenshot({ path: shot("04-room-edited") });
 
+  // New Note: creates a self-contained room and jumps straight into Play.
+  await page.click("text=✨ Note");
+  await expect(page.locator("canvas.map")).toBeVisible();
+  await page.screenshot({ path: shot("04a-new-note") });
+
   // Script editor: open a dialogue script, confirm the Yarn editor + preview.
+  await page.click('[data-tab="scripts"]');
+  await page.click("text=? Yarn");
+  await expect(page.locator(".preview-box")).toBeVisible();
+  await page.click("text=? Yarn");
   await page.click('[data-tab="scripts"]');
   await page.click('button.list-item:has-text("Mara")');
   await expect(page.locator("textarea.yarn-ta")).toBeVisible();

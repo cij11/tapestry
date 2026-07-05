@@ -394,7 +394,8 @@ pre.ascii {
   border-radius: 999px;
   margin: 0;
 }
-.yarn-ta {
+.yarn-ta,
+.json-ta {
   width: 100%;
   box-sizing: border-box;
   background: #0d0b09;
@@ -484,4 +485,16 @@ pre.ascii {
 .inv-chip.on {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* Settings + hints */
+body.hints-off p.muted {
+  display: none;
+}
+.toggle {
+  gap: 10px;
+}
+.toggle span {
+  color: var(--ink);
+  font-size: 14px;
 }

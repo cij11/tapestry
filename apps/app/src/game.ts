@@ -44,6 +44,7 @@ export class Game {
   private walking = false;
   private carried = new Map<string, Live>();
   private useTarget?: Live;
+  private runId = 0;
   onChange: (() => void) | null = null;
 
   constructor(cart: Cartridge, present: Presenter) {
@@ -53,12 +54,18 @@ export class Game {
 
   // ── lifecycle ──────────────────────────────────────────────────────────────
   async startFresh(): Promise<void> {
+    await this.startAt(this.cart.entry.room);
+  }
+
+  // Fresh play session starting in a specific room (used by New Note + per-room Test).
+  async startAt(roomId: string): Promise<void> {
+    this.runId++; // invalidate any in-flight narration from a prior session
     this.vars = structuredClone(this.cart.vars ?? {});
     this.player = this.makePlayer();
     this.worlds.clear();
     this.carried.clear();
     this.seq = 0;
-    await this.enterRoom(this.cart.entry.room);
+    await this.enterRoom(this.cart.rooms[roomId] ? roomId : this.cart.entry.room);
   }
 
   restore(s: Snapshot): void {
@@ -454,7 +461,11 @@ export class Game {
   }
 
   private async runSteps(steps: Step[], self: Live | undefined): Promise<void> {
-    for (const st of steps) await this.runStep(st, self);
+    const rid = this.runId;
+    for (const st of steps) {
+      if (rid !== this.runId) return; // a new play session started — drop stale narration
+      await this.runStep(st, self);
+    }
   }
 
   private async runStep(st: Step, self: Live | undefined): Promise<void> {

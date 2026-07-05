@@ -13,6 +13,7 @@ export class ScriptEditor {
   readonly root = document.createElement("div");
   private sel: string | null = null;
   private query = "";
+  private help = false;
 
   constructor(
     private store: Store,
@@ -49,10 +50,16 @@ export class ScriptEditor {
     bar.append(
       search,
       btn("＋ New", () => this.newScript()),
+      btn("? Yarn", () => {
+        this.help = !this.help;
+        this.render();
+      }),
     );
     const list = div("script-list");
     this.repaintList(list);
-    wrap.append(bar, list);
+    wrap.append(bar);
+    if (this.help) wrap.append(helpPanel());
+    wrap.append(list);
     return wrap;
   }
 
@@ -240,6 +247,19 @@ function affects(
 }
 
 // ── tiny DOM builders ─────────────────────────────────────────────────────────
+function helpPanel(): HTMLElement {
+  const d = div("preview-box");
+  d.innerHTML = `<div class="group-label">YARN CHEATSHEET</div><pre class="ascii">Speaker: text        a line
+text                 narration
+-&gt; choice            a player choice
+-&gt; choice &lt;&lt;if $x&gt;&gt;  guarded choice
+&lt;&lt;set $flag = true&gt;&gt;
+&lt;&lt;if $x&gt;&gt; … &lt;&lt;else&gt;&gt; … &lt;&lt;endif&gt;&gt;
+&lt;&lt;run Script&gt;&gt;  &lt;&lt;give self&gt;&gt;  &lt;&lt;goto room&gt;&gt;
+refs: self · player · target · held · id
+docs.yarnspinner.dev  (we support a subset)</pre>`;
+  return d;
+}
 function div(cls: string): HTMLElement {
   const d = document.createElement("div");
   if (cls) d.className = cls;

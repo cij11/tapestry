@@ -31,7 +31,7 @@ export class RoomEditor {
 
   constructor(
     private store: Store,
-    private onTest: () => void,
+    private onTest: (roomId?: string) => void,
   ) {
     this.root.className = "editor";
     this.roomId = Object.keys(store.cart.rooms)[0] ?? "";
@@ -80,10 +80,11 @@ export class RoomEditor {
     bar.append(sel);
     bar.append(
       btn("＋ Room", () => this.addRoom()),
+      btn("✨ Note", () => this.addNote()),
       btn("★ Entry", () => this.store.edit(() => (this.cart().entry.room = this.roomId))),
       btn("↶", () => this.store.undo(), !this.store.canUndo()),
       btn("↷", () => this.store.redo(), !this.store.canRedo()),
-      btn("▶ Test", () => this.onTest(), false, "accent"),
+      btn("▶ Test", () => this.onTest(this.roomId), false, "accent"),
     );
     return bar;
   }
@@ -108,6 +109,59 @@ export class RoomEditor {
     this.roomId = id;
     this.selId = null;
     this.render();
+  }
+
+  // "New Note": a self-contained room + spawn + character + item + narration,
+  // playable immediately. This app's version of "New Note" — jot an idea fast.
+  private addNote(): void {
+    const id = uniqueKey("note", this.cart().rooms);
+    const talkId = `${id}_hello`;
+    this.store.edit(() => {
+      const c = this.cart();
+      const npc = makeEntity("npc", 3, 3, `${id}_npc`);
+      if (npc.components.talks) npc.components.talks.script = talkId;
+      const item = makeEntity("item", 5, 3, `${id}_item`);
+      const tiles = blankTiles(9, 7);
+      const mid = tiles[3];
+      if (mid) tiles[3] = `${mid.slice(0, 4)}@${mid.slice(5)}`;
+      c.rooms[id] = {
+        id,
+        width: 9,
+        height: 7,
+        tiles,
+        legend: {
+          "#": { type: "wall", solid: true },
+          ".": { type: "floor" },
+          "@": { type: "spawn" },
+        },
+        onEnter: id,
+        entities: [npc, item],
+      };
+      c.scripts[id] = {
+        title: id,
+        steps: [
+          {
+            kind: "line",
+            speaker: "Narrator",
+            text: "A fresh room. Walk around; open Rooms to shape it, Scripts to write.",
+          },
+        ],
+      };
+      c.scripts[talkId] = {
+        title: talkId,
+        steps: [
+          {
+            kind: "line",
+            speaker: "Someone",
+            text: "Hello — I'm a placeholder. Edit me in Scripts.",
+          },
+        ],
+      };
+    });
+    this.roomId = id;
+    this.selId = null;
+    this.render();
+    this.onTest(id);
   }
 
   // ── toolbar ─────────────────────────────────────────────────────────────────

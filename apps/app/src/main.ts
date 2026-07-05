@@ -79,16 +79,16 @@ function buildGame(): void {
   game.onChange = scheduleSaveSession;
   gameVersion = store.version;
 }
-async function testFromStart(): Promise<void> {
+async function testFromStart(roomId?: string): Promise<void> {
   buildGame();
   log.clear();
-  await game.startFresh();
+  await (roomId ? game.startAt(roomId) : game.startFresh());
   renderHud();
   selectTab("play");
 }
 buildGame();
 
-const roomEditor = new RoomEditor(store, () => void testFromStart());
+const roomEditor = new RoomEditor(store, (roomId) => void testFromStart(roomId));
 el("#rooms").replaceChildren(roomEditor.root);
 
 const scriptEditor = new ScriptEditor(store, (roomId, entityId) => {
@@ -166,17 +166,75 @@ function renderInv(): void {
 
 // ── Project (export / import / restart) ────────────────────────────────────────
 function renderProject(): void {
-  el("#project").innerHTML = `
+  const p = el("#project");
+  p.innerHTML = `
     <h2>PROJECT — ${esc(cart.title)}</h2>
-    <button class="btn accent" id="p-export">Share / export JSON</button>
-    <button class="btn" id="p-import">Import cartridge</button>
+    <button class="btn accent" id="p-export">Share / export</button>
+    <button class="btn" id="p-copy">Copy JSON</button>
+    <button class="btn" id="p-view">View JSON</button>
+    <button class="btn" id="p-import">Import</button>
     <button class="btn" id="p-restart">Restart playtest</button>
-    <p class="muted">Autosaves on device. Export is one JSON file — attach it to an email
-    to back up or share. Nothing here uses any account or credential.</p>`;
+    <textarea id="json-view" class="json-ta" rows="12" readonly hidden></textarea>
+    <p class="muted">Autosaves on device. Copy/View JSON is a no-permissions export of last resort.</p>
+    <h2>SETTINGS</h2>
+    <label class="row toggle"><input type="checkbox" id="s-hints" /> <span>Show help hints</span></label>
+    <h2>HELP</h2>
+    <button class="btn" id="p-yarn">Yarn cheatsheet</button>
+    <div id="yarn-help"></div>`;
   el("#p-export").addEventListener("click", () => void exportCartridge());
+  el("#p-copy").addEventListener("click", () => void copyJson());
+  el("#p-view").addEventListener("click", () => {
+    const ta = el<HTMLTextAreaElement>("#json-view");
+    ta.value = JSON.stringify(cart, null, 2);
+    ta.hidden = !ta.hidden;
+  });
   el("#p-import").addEventListener("click", importCartridge);
   el("#p-restart").addEventListener("click", () => void restart());
+  const hints = el<HTMLInputElement>("#s-hints");
+  hints.checked = localStorage.getItem("tapestry:hints") !== "0";
+  hints.addEventListener("change", () => {
+    localStorage.setItem("tapestry:hints", hints.checked ? "1" : "0");
+    applyHints();
+  });
+  el("#p-yarn").addEventListener("click", () => {
+    const h = el("#yarn-help");
+    h.innerHTML = h.innerHTML ? "" : YARN_HELP;
+  });
 }
+
+async function copyJson(): Promise<void> {
+  const json = JSON.stringify(cart, null, 2);
+  try {
+    await navigator.clipboard.writeText(json);
+    toast("Copied to clipboard", "The whole cartridge JSON is on your clipboard.");
+  } catch {
+    const ta = el<HTMLTextAreaElement>("#json-view");
+    ta.value = json;
+    ta.hidden = false;
+    ta.focus();
+    ta.select();
+    toast("Clipboard blocked", "Showing the JSON below — long-press to select all, then copy.");
+  }
+}
+
+function applyHints(): void {
+  document.body.classList.toggle("hints-off", localStorage.getItem("tapestry:hints") === "0");
+}
+
+const YARN_HELP = `<pre class="ascii">Speaker: text          a line of dialogue
+text                   narration (no speaker)
+-> choice              a player choice
+-> choice &lt;&lt;if $x&gt;&gt;    choice shown only if $x is truthy
+&lt;&lt;set $flag = true&gt;&gt;   set a variable / quest flag
+&lt;&lt;set target.openable.locked = false&gt;&gt;
+&lt;&lt;if $x&gt;&gt; … &lt;&lt;else&gt;&gt; … &lt;&lt;endif&gt;&gt;   branch
+&lt;&lt;run OtherScript&gt;&gt;    call another script
+&lt;&lt;damage self 1&gt;&gt;  &lt;&lt;give self&gt;&gt;  &lt;&lt;goto cellar&gt;&gt;
+
+refs:  self · player · target · held · an entity id
+$name = a variable    {self.renderable.name} = inline value
+
+This is a Yarn subset. Full language: docs.yarnspinner.dev</pre>`;
 
 async function exportCartridge(): Promise<void> {
   const json = JSON.stringify(cart, null, 2);
@@ -281,6 +339,7 @@ async function boot(): Promise<void> {
   }
   renderHud();
 }
+applyHints();
 void boot();
 
 // ── tiny DOM helpers ─────────────────────────────────────────────────────────────
