@@ -39,7 +39,9 @@ export interface Components {
   mortal?: { hp: number; atk: number; hostile?: boolean; drops?: string };
   flammable?: { burning: boolean; fuel: number };
   exit?: { to: string };
-  // 6 reserved slots.
+  /** A linked doorway: bumping teleports to the portal whose id is `link`. */
+  portal?: { link?: string };
+  // 5 reserved slots.
 }
 
 // ── Hooks (CAPPED at 8 — bind a script to an event) ────────────────────────────

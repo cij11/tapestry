@@ -21,6 +21,7 @@ app.innerHTML = `
         <span class="chip" id="hud-hp"></span>
         <span class="chip" id="hud-keys"></span>
       </div>
+      <div class="inv" id="inv" hidden></div>
       <button class="dpad-toggle" id="dpad-toggle" aria-label="Toggle dpad">⊕</button>
       <div class="dpad" id="dpad" hidden>
         <button class="dbtn up" data-dir="up">▲</button>
@@ -29,7 +30,6 @@ app.innerHTML = `
         <button class="dbtn down" data-dir="down">▼</button>
       </div>
     </div>
-    <div class="inv" id="inv" hidden></div>
     <div class="log" id="log"></div>
   </div>
   <div class="panel" data-panel="rooms"><div class="pad" id="rooms"></div></div>

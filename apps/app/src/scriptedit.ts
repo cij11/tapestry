@@ -154,21 +154,26 @@ export class ScriptEditor {
         return null;
       }
     };
+    const persist = (): void => {
+      const steps = refresh();
+      if (steps) {
+        script.steps = steps;
+        this.store.saveOnly(); // persist WITHOUT re-rendering (keeps the textarea alive)
+      }
+    };
+    ta.addEventListener("focus", () => this.store.begin()); // one undo entry per edit
     ta.addEventListener("input", () => {
       ta.rows = Math.max(4, ta.value.split("\n").length + 1);
       refresh();
     });
-    ta.addEventListener("change", () => {
-      const steps = refresh();
-      if (steps) this.store.edit(() => (script.steps = steps));
-    });
+    ta.addEventListener("change", persist);
 
     const inserts = div("bar wrap");
     inserts.append(
-      insertBtn(ta, "＋ Line", "Speaker: text\n", refresh),
-      insertBtn(ta, "＋ Choice", "-> option\n  \n", refresh),
-      insertBtn(ta, "＋ Command", "<<set $flag = true>>\n", refresh),
-      insertBtn(ta, "＋ If", "<<if $flag>>\n  \n<<endif>>\n", refresh),
+      insertBtn(ta, "＋ Line", "Speaker: text\n", persist),
+      insertBtn(ta, "＋ Choice", "-> option\n  \n", persist),
+      insertBtn(ta, "＋ Command", "<<set $flag = true>>\n", persist),
+      insertBtn(ta, "＋ If", "<<if $flag>>\n  \n<<endif>>\n", persist),
     );
 
     wrap.append(ta, inserts, err, groupLabel("preview"), preview);

@@ -358,6 +358,15 @@ export class Game {
     const hook = this.resolveHook(e, "onBump");
     if (hook) await this.runScript(hook, e);
 
+    const portal = e.components.portal;
+    if (portal?.link) {
+      const dest = this.findPortal(portal.link);
+      if (dest) {
+        await this.teleportTo(dest);
+        return;
+      }
+    }
+
     if (e.removed || !this.blocks(e)) {
       const exit = e.components.exit;
       if (exit && (!e.components.openable || e.components.openable.open)) {
@@ -451,6 +460,35 @@ export class Game {
       if (x >= 0) return { x, y };
     }
     return undefined;
+  }
+
+  // ── portals (linked doorways) ────────────────────────────────────────────────
+  private findPortal(id: string): { roomId: string; ent: Live } | undefined {
+    for (const roomId of Object.keys(this.cart.rooms)) {
+      const ent = this.roomLive(roomId).get(id);
+      if (ent && !ent.removed && ent.components.portal) return { roomId, ent };
+    }
+    return undefined;
+  }
+
+  private walkableNeighbor(x: number, y: number): { x: number; y: number } | undefined {
+    for (const [dx, dy] of [
+      [0, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+    ] as Array<[number, number]>) {
+      if (this.walkable(x + dx, y + dy)) return { x: x + dx, y: y + dy };
+    }
+    return undefined;
+  }
+
+  private async teleportTo(dest: { roomId: string; ent: Live }): Promise<void> {
+    await this.enterRoom(dest.roomId, true);
+    const p = dest.ent.components.position;
+    if (p) this.player.components.position = { ...(this.walkableNeighbor(p.x, p.y) ?? p) };
+    this.present.redraw();
+    this.present.hud();
   }
 
   // ── script VM ────────────────────────────────────────────────────────────────

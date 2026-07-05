@@ -42,7 +42,7 @@ body {
 
 /* Play */
 .map-wrap {
-  flex: 0 0 55%;
+  flex: 0 0 60%;
   min-height: 0;
   background: #0d0b09;
   position: relative;
@@ -461,12 +461,14 @@ pre.ascii {
 
 /* Inventory bar */
 .inv {
+  position: absolute;
+  left: 8px;
+  right: 58px;
+  bottom: 10px;
   display: flex;
   gap: 6px;
-  padding: 6px 10px;
   overflow-x: auto;
-  border-top: 1px solid var(--line);
-  background: #14110d;
+  z-index: 5;
 }
 .inv[hidden] {
   display: none;

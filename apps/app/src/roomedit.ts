@@ -6,7 +6,7 @@ import type { Store } from "./store.ts";
 // through the store (undo + autosave). Play reflects edits on next entry.
 
 type Tool = "wall" | "floor" | "spawn" | "erase" | "select" | EntityKind;
-type EntityKind = "door" | "item" | "npc" | "enemy" | "barrel";
+type EntityKind = "door" | "item" | "npc" | "enemy" | "barrel" | "portal";
 
 const TERRAIN: Array<{ tool: Tool; label: string }> = [
   { tool: "wall", label: "▓ Wall" },
@@ -20,6 +20,7 @@ const STAMPS: Array<{ tool: EntityKind; label: string }> = [
   { tool: "npc", label: "K NPC" },
   { tool: "enemy", label: "r Enemy" },
   { tool: "barrel", label: "o Barrel" },
+  { tool: "portal", label: "◊ Portal" },
 ];
 
 export class RoomEditor {
@@ -44,6 +45,23 @@ export class RoomEditor {
     this.selId = entityId ?? null;
     if (entityId) this.tool = "select";
     this.render();
+  }
+
+  // Link a portal to another (bidirectional): setting A→B also sets B→A.
+  private linkPortal(ent: Entity, target: string): void {
+    const p = ent.components.portal;
+    if (!p) return;
+    if (p.link) {
+      const old = findPortalEntity(this.cart(), p.link);
+      if (old?.components.portal?.link === ent.id) old.components.portal.link = undefined;
+    }
+    if (target) {
+      p.link = target;
+      const other = findPortalEntity(this.cart(), target);
+      if (other?.components.portal) other.components.portal.link = ent.id;
+    } else {
+      p.link = undefined;
+    }
   }
 
   private cart(): Cartridge {
@@ -334,6 +352,14 @@ export class RoomEditor {
         }),
       );
     }
+    if (c.portal) {
+      const others = allPortals(this.cart()).filter((pid) => pid !== ent.id);
+      panel.append(
+        selectField("Link → portal", c.portal.link ?? "", ["", ...others], (v) =>
+          this.linkPortal(ent, v),
+        ),
+      );
+    }
     if (c.openable) {
       panel.append(
         checkField("Locked", c.openable.locked, (v) => {
@@ -430,6 +456,11 @@ function makeEntity(kind: EntityKind, x: number, y: number, id: string): Entity 
           mortal: { hp: 3, atk: 1, hostile: true },
         },
       };
+    case "portal":
+      return {
+        id,
+        components: { position, renderable: { glyph: "◊", name: "portal" }, portal: {} },
+      };
     default:
       return {
         id,
@@ -444,7 +475,20 @@ function makeEntity(kind: EntityKind, x: number, y: number, id: string): Entity 
 }
 
 function isStamp(t: Tool): t is EntityKind {
-  return t === "door" || t === "item" || t === "npc" || t === "enemy" || t === "barrel";
+  return (
+    t === "door" || t === "item" || t === "npc" || t === "enemy" || t === "barrel" || t === "portal"
+  );
+}
+function allPortals(cart: Cartridge): string[] {
+  const out: string[] = [];
+  for (const room of Object.values(cart.rooms))
+    for (const e of room.entities) if (e.components.portal) out.push(e.id);
+  return out;
+}
+function findPortalEntity(cart: Cartridge, id: string): Entity | undefined {
+  for (const room of Object.values(cart.rooms))
+    for (const e of room.entities) if (e.id === id && e.components.portal) return e;
+  return undefined;
 }
 function uniqueEntityId(kind: string, cart: Cartridge): string {
   const taken = new Set<string>();
