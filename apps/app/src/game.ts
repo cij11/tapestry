@@ -1,0 +1,521 @@
+import type { Cartridge, Components, Entity, Room, Step, VarValue } from "@tapestry/schema";
+
+// A live entity is a mutable clone of a cartridge entity (open/hp/removed change
+// during play). The player is modelled as one too, so `player.mortal.atk` etc.
+// resolve through the same path machinery as any entity.
+export interface Live {
+  id: string;
+  components: Components;
+  hooks?: Entity["hooks"];
+  removed?: boolean;
+}
+
+export interface Presenter {
+  line(speaker: string | undefined, text: string): Promise<void>;
+  choose(options: string[]): Promise<number>;
+  flash(id: string, color: string): void;
+  floatText(x: number, y: number, text: string, color: string): void;
+  shake(mag: number): void;
+  redraw(): void;
+  hud(): void;
+}
+
+export interface Snapshot {
+  vars: Record<string, VarValue>;
+  roomId: string;
+  player: Live;
+  worlds: Record<string, Live[]>;
+  seq: number;
+}
+
+type Dict = Record<string, unknown>;
+
+export class Game {
+  readonly cart: Cartridge;
+  private present: Presenter;
+  vars: Record<string, VarValue> = {};
+  roomId = "";
+  player!: Live;
+  private worlds = new Map<string, Map<string, Live>>();
+  private playerMaxHp = 5;
+  private seq = 0;
+  busy = false;
+  onChange: (() => void) | null = null;
+
+  constructor(cart: Cartridge, present: Presenter) {
+    this.cart = cart;
+    this.present = present;
+  }
+
+  // ── lifecycle ──────────────────────────────────────────────────────────────
+  async startFresh(): Promise<void> {
+    this.vars = structuredClone(this.cart.vars ?? {});
+    this.player = this.makePlayer();
+    this.worlds.clear();
+    this.seq = 0;
+    await this.enterRoom(this.cart.entry.room);
+  }
+
+  restore(s: Snapshot): void {
+    this.vars = s.vars;
+    this.roomId = s.roomId;
+    this.player = s.player;
+    this.seq = s.seq ?? 0;
+    this.worlds.clear();
+    for (const [rid, list] of Object.entries(s.worlds)) {
+      const m = new Map<string, Live>();
+      for (const e of list) m.set(e.id, e);
+      this.worlds.set(rid, m);
+    }
+    this.present.redraw();
+    this.present.hud();
+  }
+
+  snapshot(): Snapshot {
+    const worlds: Record<string, Live[]> = {};
+    for (const [rid, m] of this.worlds) worlds[rid] = structuredClone([...m.values()]);
+    return {
+      vars: structuredClone(this.vars),
+      roomId: this.roomId,
+      player: structuredClone(this.player),
+      worlds,
+      seq: this.seq,
+    };
+  }
+
+  private makePlayer(): Live {
+    const s = this.cart.entry.spawn;
+    return {
+      id: "player",
+      components: {
+        position: { x: s[0], y: s[1] },
+        renderable: { glyph: "@", name: "you" },
+        mortal: { hp: this.playerMaxHp, atk: 1, hostile: false },
+        inventory: { items: [] },
+      },
+    };
+  }
+
+  // ── world access ────────────────────────────────────────────────────────────
+  currentRoom(): Room | undefined {
+    return this.cart.rooms[this.roomId];
+  }
+
+  private roomLive(rid: string): Map<string, Live> {
+    let m = this.worlds.get(rid);
+    if (!m) {
+      m = new Map();
+      const room = this.cart.rooms[rid];
+      if (room) for (const e of room.entities) m.set(e.id, structuredClone(e) as Live);
+      this.worlds.set(rid, m);
+    }
+    return m;
+  }
+
+  livingEntities(): Live[] {
+    return [...this.roomLive(this.roomId).values()].filter((e) => !e.removed);
+  }
+
+  status(): { room: string; hp: number; maxHp: number; items: string[] } {
+    const m = this.player.components.mortal;
+    return {
+      room: this.currentRoom()?.id ?? this.roomId,
+      hp: m?.hp ?? 0,
+      maxHp: this.playerMaxHp,
+      items: this.player.components.inventory?.items ?? [],
+    };
+  }
+
+  private byId(id: string): Live | undefined {
+    if (id === "player") return this.player;
+    return this.roomLive(this.roomId).get(id);
+  }
+
+  private entityAt(x: number, y: number): Live | undefined {
+    for (const e of this.roomLive(this.roomId).values()) {
+      if (e.removed) continue;
+      const p = e.components.position;
+      if (p && p.x === x && p.y === y) return e;
+    }
+    return undefined;
+  }
+
+  private tileSolid(room: Room, x: number, y: number): boolean {
+    const row = room.tiles[y];
+    if (row === undefined) return true;
+    const g = row[x];
+    if (g === undefined) return true;
+    return !!room.legend[g]?.solid;
+  }
+
+  private entitySolid(e: Live): boolean {
+    const c = e.components;
+    return !!c.solid && !(c.openable && c.openable.open);
+  }
+
+  // ── input → movement ─────────────────────────────────────────────────────────
+  async tapTile(x: number, y: number): Promise<void> {
+    if (this.busy) return;
+    const p = this.player.components.position;
+    if (!p) return;
+    const dx = x - p.x;
+    const dy = y - p.y;
+    if (Math.abs(dx) + Math.abs(dy) !== 1) return; // only adjacent taps act (v1)
+    await this.step(dx, dy);
+  }
+
+  async step(dx: number, dy: number): Promise<void> {
+    if (this.busy) return;
+    const room = this.currentRoom();
+    const p = this.player.components.position;
+    if (!room || !p) return;
+    const tx = p.x + dx;
+    const ty = p.y + dy;
+
+    if (this.tileSolid(room, tx, ty)) {
+      this.present.shake(4);
+      return;
+    }
+    const e = this.entityAt(tx, ty);
+    if (e) {
+      this.busy = true;
+      try {
+        await this.bump(e, tx, ty);
+      } finally {
+        this.busy = false;
+      }
+      this.change();
+      return;
+    }
+    p.x = tx;
+    p.y = ty;
+    this.present.redraw();
+    this.change();
+  }
+
+  private async bump(e: Live, tx: number, ty: number): Promise<void> {
+    const hook = this.resolveHook(e, "onBump");
+    if (hook) await this.runScript(hook, e);
+
+    if (e.removed || !this.entitySolid(e)) {
+      const exit = e.components.exit;
+      if (exit && (!e.components.openable || e.components.openable.open)) {
+        await this.enterRoom(exit.to);
+        return;
+      }
+      const p = this.player.components.position;
+      if (p) {
+        p.x = tx;
+        p.y = ty;
+      }
+      this.present.redraw();
+    } else {
+      this.present.shake(3);
+    }
+
+    // hostile retaliation (script-driven combat, no separate system in v1)
+    const em = e.components.mortal;
+    if (!e.removed && em?.hostile) {
+      const pm = this.player.components.mortal;
+      const pp = this.player.components.position;
+      if (pm && pp) {
+        pm.hp -= em.atk;
+        this.present.floatText(pp.x, pp.y, `-${em.atk}`, "var(--danger)");
+        this.present.flash("player", "var(--danger)");
+        this.present.shake(6);
+        this.present.hud();
+        if (pm.hp <= 0) {
+          await this.present.line(
+            "Narrator",
+            "The world tilts and goes dark... you wake at the door.",
+          );
+          pm.hp = this.playerMaxHp;
+          await this.enterRoom(this.cart.entry.room);
+        }
+      }
+    }
+  }
+
+  private resolveHook(e: Live, hook: "onBump" | "onDeath" | "onTake"): string | undefined {
+    const explicit = e.hooks?.[hook];
+    if (explicit) return explicit;
+    const c = e.components;
+    if (hook === "onBump") {
+      if (c.openable) return "OpenDoor";
+      if (c.talks) return "Talk";
+      if (c.portable) return "TakeItem";
+      if (c.mortal?.hostile) return "Attack";
+    }
+    if (hook === "onDeath" && c.mortal) return "Die";
+    return undefined;
+  }
+
+  private async enterRoom(id: string, quiet = false): Promise<void> {
+    const room = this.cart.rooms[id];
+    if (!room) return;
+    this.roomId = id;
+    this.roomLive(id);
+    const arrival = this.findSpawn(room) ?? { x: 1, y: 1 };
+    this.player.components.position = { ...arrival };
+    this.present.redraw();
+    this.present.hud();
+    if (!quiet && room.onEnter) await this.runScript(room.onEnter, undefined);
+  }
+
+  private findSpawn(room: Room): { x: number; y: number } | undefined {
+    for (let y = 0; y < room.tiles.length; y++) {
+      const row = room.tiles[y];
+      if (!row) continue;
+      const x = row.indexOf("@");
+      if (x >= 0) return { x, y };
+    }
+    return undefined;
+  }
+
+  // ── script VM ────────────────────────────────────────────────────────────────
+  private async runScript(titleOrRef: string, self: Live | undefined): Promise<void> {
+    const script = this.cart.scripts[titleOrRef];
+    if (!script) return;
+    await this.runSteps(script.steps, self);
+  }
+
+  private async runSteps(steps: Step[], self: Live | undefined): Promise<void> {
+    for (const st of steps) await this.runStep(st, self);
+  }
+
+  private async runStep(st: Step, self: Live | undefined): Promise<void> {
+    switch (st.kind) {
+      case "line":
+        await this.present.line(st.speaker, this.interp(st.text, self));
+        return;
+      case "command":
+        await this.exec(st.command, st.args, self);
+        return;
+      case "if":
+        if (this.cond(st.cond, self)) await this.runSteps(st.then, self);
+        else if (st.else) await this.runSteps(st.else, self);
+        return;
+      case "choice": {
+        const opts = st.options.filter((o) => !o.if || this.cond(o.if, self));
+        if (opts.length === 0) return;
+        const i = await this.present.choose(opts.map((o) => o.text));
+        const chosen = opts[i];
+        if (chosen) await this.runSteps(chosen.steps, self);
+        return;
+      }
+    }
+  }
+
+  private async exec(command: string, args: string[], self: Live | undefined): Promise<void> {
+    const a = (i: number): string => args[i] ?? "";
+    switch (command) {
+      case "set":
+        this.assign(a(0), this.evalv(a(1), self), self);
+        this.present.redraw();
+        this.present.hud();
+        return;
+      case "damage": {
+        const t = this.entityRef(a(0), self);
+        const n = Number(this.evalv(a(1), self)) || 0;
+        if (t?.components.mortal) {
+          t.components.mortal.hp -= n;
+          const p = t.components.position;
+          if (p) this.present.floatText(p.x, p.y, `-${n}`, "var(--danger)");
+          this.present.flash(t.id, "var(--danger)");
+          this.present.shake(5);
+          if (t.components.mortal.hp <= 0) await this.kill(t);
+        }
+        return;
+      }
+      case "give": {
+        const it = this.entityRef(a(0), self);
+        if (it) {
+          this.player.components.inventory?.items.push(it.id);
+          it.removed = true;
+          const p = it.components.position;
+          if (p) this.present.floatText(p.x, p.y, "+", "var(--accent)");
+          this.present.redraw();
+          this.present.hud();
+          const onTake = this.resolveHook(it, "onTake");
+          if (onTake) await this.runScript(onTake, it);
+        }
+        return;
+      }
+      case "take": {
+        const inv = this.player.components.inventory;
+        if (inv) {
+          const id = this.refId(a(0), self);
+          const k = inv.items.indexOf(id);
+          if (k >= 0) inv.items.splice(k, 1);
+          this.present.hud();
+        }
+        return;
+      }
+      case "goto":
+        await this.enterRoom(a(0));
+        return;
+      case "run":
+        await this.runScript(String(this.evalv(a(0), self)), self);
+        return;
+      case "remove": {
+        const e = this.entityRef(a(0), self);
+        if (e) {
+          e.removed = true;
+          this.present.redraw();
+        }
+        return;
+      }
+      case "spawn": {
+        const tid = String(this.evalv(a(0), self));
+        const tmpl = this.cart.templates?.[tid];
+        if (tmpl) {
+          const clone = structuredClone(tmpl) as Live;
+          clone.id = `${tid}#${++this.seq}`;
+          const pos = this.evalv(a(1), self);
+          if (pos && typeof pos === "object")
+            clone.components.position = { ...(pos as { x: number; y: number }) };
+          this.roomLive(this.roomId).set(clone.id, clone);
+          this.present.redraw();
+        }
+        return;
+      }
+    }
+  }
+
+  private async kill(t: Live): Promise<void> {
+    const onDeath = this.resolveHook(t, "onDeath");
+    if (onDeath) await this.runScript(onDeath, t);
+    t.removed = true;
+    this.present.redraw();
+  }
+
+  // ── expression helpers ────────────────────────────────────────────────────────
+  private interp(text: string, self: Live | undefined): string {
+    return text.replace(/\{([^}]+)\}/g, (_m, p: string) => {
+      const v = this.evalv(p.trim(), self);
+      return v == null ? "" : String(v);
+    });
+  }
+
+  private cond(exprIn: string, self: Live | undefined): boolean {
+    let expr = exprIn.trim();
+    let neg = false;
+    if (expr.startsWith("!")) {
+      neg = true;
+      expr = expr.slice(1).trim();
+    } else if (expr.startsWith("not ")) {
+      neg = true;
+      expr = expr.slice(4).trim();
+    }
+    const m = expr.match(/^(.+?)\s*(>=|<=|==|!=|>|<)\s*(.+)$/);
+    let r: boolean;
+    if (m) {
+      const a = this.evalv((m[1] ?? "").trim(), self);
+      const b = this.evalv((m[3] ?? "").trim(), self);
+      r = this.compare(a, m[2] ?? "==", b);
+    } else {
+      r = this.truthy(this.evalv(expr, self));
+    }
+    return neg ? !r : r;
+  }
+
+  private compare(a: unknown, op: string, b: unknown): boolean {
+    const na = Number(a);
+    const nb = Number(b);
+    const num = !Number.isNaN(na) && !Number.isNaN(nb);
+    switch (op) {
+      case ">":
+        return num ? na > nb : String(a) > String(b);
+      case "<":
+        return num ? na < nb : String(a) < String(b);
+      case ">=":
+        return num ? na >= nb : String(a) >= String(b);
+      case "<=":
+        return num ? na <= nb : String(a) <= String(b);
+      case "!=":
+        return num ? na !== nb : a !== b;
+      default:
+        return num ? na === nb : a === b;
+    }
+  }
+
+  private truthy(v: unknown): boolean {
+    return v !== undefined && v !== null && v !== false && v !== 0 && v !== "";
+  }
+
+  private evalv(exprIn: string, self: Live | undefined): VarValue | undefined {
+    const expr = exprIn.trim();
+    const am = expr.match(/^(.+?)\s([+\-*])\s(.+)$/);
+    if (am) {
+      const a = Number(this.evalv(am[1] ?? "", self));
+      const b = Number(this.evalv(am[3] ?? "", self));
+      if (am[2] === "+") return a + b;
+      if (am[2] === "-") return a - b;
+      return a * b;
+    }
+    if (/^-?\d+(\.\d+)?$/.test(expr)) return Number(expr);
+    if (expr === "true") return true;
+    if (expr === "false") return false;
+    if (/^".*"$/.test(expr) || /^'.*'$/.test(expr)) return expr.slice(1, -1);
+    if (expr.startsWith("$")) return this.vars[expr.slice(1)];
+    return this.pathGet(expr.split("."), self) as VarValue | undefined;
+  }
+
+  private pathGet(parts: string[], self: Live | undefined): unknown {
+    const head = parts[0] ?? "";
+    const ent = head === "self" ? self : head === "player" ? this.player : this.byId(head);
+    if (!ent) return parts.length === 1 ? head : undefined;
+    if (parts.length === 1) return ent.id;
+    const seg1 = parts[1] ?? "";
+    let cur: unknown;
+    if (seg1 === "id") cur = ent.id;
+    else if (seg1 === "position") cur = ent.components.position;
+    else cur = (ent.components as Dict)[seg1];
+    for (let i = 2; i < parts.length; i++) {
+      if (cur == null) return undefined;
+      cur = (cur as Dict)[parts[i] ?? ""];
+    }
+    return cur;
+  }
+
+  private assign(target: string, value: VarValue | undefined, self: Live | undefined): void {
+    if (target.startsWith("$")) {
+      if (value !== undefined) this.vars[target.slice(1)] = value;
+      return;
+    }
+    const parts = target.split(".");
+    const head = parts[0] ?? "";
+    const ent = head === "self" ? self : head === "player" ? this.player : this.byId(head);
+    if (!ent || parts.length < 2) return;
+    const comps = ent.components as Dict;
+    if (parts.length === 2) {
+      comps[parts[1] ?? ""] = value;
+      return;
+    }
+    let obj = comps[parts[1] ?? ""] as Dict | undefined;
+    for (let i = 2; i < parts.length - 1; i++) {
+      if (!obj) return;
+      obj = obj[parts[i] ?? ""] as Dict | undefined;
+    }
+    if (obj) obj[parts[parts.length - 1] ?? ""] = value;
+  }
+
+  private entityRef(ref: string, self: Live | undefined): Live | undefined {
+    const direct = ref === "self" ? self : ref === "player" ? this.player : this.byId(ref);
+    if (direct) return direct;
+    const v = this.evalv(ref, self);
+    if (typeof v === "string") return this.byId(v);
+    return undefined;
+  }
+
+  private refId(ref: string, self: Live | undefined): string {
+    const e = this.entityRef(ref, self);
+    if (e) return e.id;
+    const v = this.evalv(ref, self);
+    return typeof v === "string" ? v : ref;
+  }
+
+  private change(): void {
+    this.onChange?.();
+  }
+}

@@ -19,6 +19,9 @@
       "style": {
         "useImportType": "error",
         "noNonNullAssertion": "off"
+      },
+      "suspicious": {
+        "noThenProperty": "off"
       }
     }
   },
