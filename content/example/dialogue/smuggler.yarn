@@ -1,0 +1,16 @@
+title: Smuggler
+---
+// An "encounter" = dialogue combat. No HP, no physics. Choices gated by flags
+// stand in for mechanics you'll wire into the real engine later. The narrative
+// intent is authored now and survives the port.
+Narrator: The smuggler corners you on the stair, knife half-drawn.
+-> Bluff — "The watch is already outside." <<if $nerve > 1>>
+    Smuggler: ...You're bluffing. But I'm not paid enough for this.
+    <<set $smugglerFled = true>>
+-> Crack his hand with the key <<if $hasKey>>
+    Narrator: The iron key turns your fist to a hammer. The knife clatters away.
+    <<set $smugglerDisarmed = true>>
+-> Back away slowly
+    Smuggler: That's right. Walk.
+    <<set $nerve = $nerve - 1>>
+===

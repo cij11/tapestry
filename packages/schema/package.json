@@ -1,0 +1,14 @@
+{
+  "name": "@tapestry/schema",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": "./src/cartridge.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}

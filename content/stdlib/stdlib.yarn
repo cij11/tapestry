@@ -1,0 +1,37 @@
+// tapestry standard library — the default scripts components reference.
+// These are CONTENT, not engine code: open them, read them, override them.
+// `self` = the entity the script is bound to. `player` = the player entity.
+
+title: OpenDoor
+---
+<<if self.openable.locked>>
+Narrator: It's locked.
+<<else>>
+<<set self.openable.open = true>>
+<<endif>>
+===
+
+title: TakeItem
+---
+<<give self>>
+Narrator: You pocket the {self.renderable.name}.
+===
+
+title: Talk
+---
+<<run self.talks.script>>
+===
+
+title: Attack
+---
+<<damage self player.mortal.atk>>
+Narrator: You strike the {self.renderable.name}.
+===
+
+title: Die
+---
+<<if self.mortal.drops>>
+<<spawn self.mortal.drops at self.position>>
+<<endif>>
+<<remove self>>
+===

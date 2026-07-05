@@ -1,0 +1,5 @@
+{
+  "#": { "type": "wall", "solid": true },
+  ".": { "type": "floor" },
+  "@": { "type": "spawn" }
+}

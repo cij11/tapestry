@@ -1,0 +1,11 @@
+title: Mara
+---
+Mara: You look lost, friend.
+-> "I'm looking for the cellar."
+    Mara: The cellar? Locked tight. You'll want the brass key on the shelf.
+    <<if $hasKey>>
+        Mara: ...which I see you've already palmed. Cheeky. Go on, then.
+    <<endif>>
+-> "Nothing. Just passing through."
+    Mara: Hmph. Then mind the smuggler by the cellar stair.
+===

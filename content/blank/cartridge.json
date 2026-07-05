@@ -1,0 +1,8 @@
+{
+  "id": "untitled",
+  "title": "Untitled",
+  "author": "",
+  "schemaVersion": 1,
+  "entry": { "room": "start", "spawn": [3, 2] },
+  "vars": {}
+}

@@ -1,0 +1,17 @@
+{
+  "name": "tapestry",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "lint": "biome check --no-errors-on-unmatched .",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r --if-present run typecheck"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.2",
+    "typescript": "^5.5.0"
+  }
+}

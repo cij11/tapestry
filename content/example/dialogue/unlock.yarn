@@ -1,0 +1,7 @@
+// Bound to the brass key's onTake hook. The escape hatch in miniature: no
+// "unlock" command exists — you just <<set>> the door's state from a script.
+title: UnlockCellar
+---
+<<set cellar_door.openable.locked = false>>
+Narrator: The key is warm in your palm. Somewhere below, a lock ticks over.
+===

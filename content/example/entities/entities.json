@@ -1,0 +1,65 @@
+{
+  "entities": [
+    {
+      "id": "mara",
+      "room": "tavern",
+      "components": {
+        "position": { "x": 11, "y": 4 },
+        "renderable": { "glyph": "K", "name": "Barkeep Mara" },
+        "solid": true,
+        "talks": { "script": "Mara" }
+      }
+    },
+    {
+      "id": "brass_key",
+      "room": "tavern",
+      "components": {
+        "position": { "x": 4, "y": 2 },
+        "renderable": { "glyph": "$", "name": "brass key" },
+        "portable": true
+      },
+      "hooks": { "onTake": "UnlockCellar" }
+    },
+    {
+      "id": "cellar_door",
+      "room": "tavern",
+      "components": {
+        "position": { "x": 14, "y": 6 },
+        "renderable": { "glyph": "+", "name": "cellar door" },
+        "solid": true,
+        "openable": { "open": false, "locked": true },
+        "exit": { "to": "cellar" }
+      }
+    },
+    {
+      "id": "oil_barrel",
+      "room": "tavern",
+      "components": {
+        "position": { "x": 2, "y": 6 },
+        "renderable": { "glyph": "o", "name": "oil barrel" },
+        "solid": true,
+        "flammable": { "burning": false, "fuel": 6 }
+      }
+    },
+    {
+      "id": "cellar_rat",
+      "room": "cellar",
+      "components": {
+        "position": { "x": 3, "y": 3 },
+        "renderable": { "glyph": "r", "name": "cellar rat" },
+        "mortal": { "hp": 2, "atk": 1, "hostile": true }
+      }
+    },
+    {
+      "id": "smuggler",
+      "room": "cellar",
+      "components": {
+        "position": { "x": 8, "y": 2 },
+        "renderable": { "glyph": "S", "name": "the smuggler" },
+        "mortal": { "hp": 4, "atk": 2, "hostile": true },
+        "talks": { "script": "Smuggler" }
+      },
+      "hooks": { "onBump": "Smuggler" }
+    }
+  ]
+}

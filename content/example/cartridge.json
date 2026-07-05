@@ -1,0 +1,8 @@
+{
+  "id": "the-brass-key",
+  "title": "The Brass Key",
+  "author": "chris",
+  "schemaVersion": 1,
+  "entry": { "room": "tavern", "spawn": [7, 3] },
+  "vars": { "nerve": 2 }
+}
