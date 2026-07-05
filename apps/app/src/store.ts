@@ -22,15 +22,22 @@ export class Store {
     this.cart = cart;
   }
 
-  static async load(): Promise<Store> {
-    let cart: Cartridge | undefined;
+  /** Synchronous default (the seed); call hydrate() to load any saved content. */
+  static fresh(): Store {
+    return new Store(structuredClone(brassKey));
+  }
+
+  /** Replace the seed with persisted content if present. */
+  async hydrate(): Promise<void> {
     try {
-      cart = (await get(CART_KEY)) as Cartridge | undefined;
+      const saved = (await get(CART_KEY)) as Cartridge | undefined;
+      if (saved && saved.schemaVersion === 1) {
+        this.cart = saved;
+        this.emit();
+      }
     } catch {
-      cart = undefined;
+      // no persisted content; keep the seed
     }
-    if (!cart || cart.schemaVersion !== 1) cart = structuredClone(brassKey);
-    return new Store(cart);
   }
 
   subscribe(l: Listener): void {

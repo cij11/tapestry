@@ -271,3 +271,88 @@ pre.ascii {
 .dbtn.down {
   grid-area: 3 / 2;
 }
+
+/* Room editor */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.bar.wrap {
+  flex-wrap: wrap;
+}
+.sel {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  flex: 1;
+  min-width: 0;
+}
+.btn:disabled {
+  opacity: 0.4;
+}
+.btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.btn.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.edit-canvas-wrap {
+  background: #0d0b09;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+}
+.edit-canvas {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+.props {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.prop-title {
+  color: var(--accent);
+  font-size: 13px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row label {
+  flex: 0 0 96px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.row input,
+.row select {
+  flex: 1;
+  min-width: 0;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+}
+.row input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+}

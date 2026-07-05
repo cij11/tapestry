@@ -1,10 +1,11 @@
 import "./style.css";
-import type { Cartridge, Room, Script, Step } from "@tapestry/schema";
+import type { Cartridge, Script, Step } from "@tapestry/schema";
 import { Game, type Presenter, type Snapshot } from "./game.ts";
 import { LogView } from "./logview.ts";
 import { MapView } from "./mapview.ts";
 import { loadSession, saveSession } from "./persist.ts";
-import { brassKey } from "./seed.ts";
+import { RoomEditor } from "./roomedit.ts";
+import { Store } from "./store.ts";
 
 // The service worker is registered automatically by vite-plugin-pwa
 // (registerType: "autoUpdate", injectRegister: "auto").
@@ -41,9 +42,12 @@ app.innerHTML = `
   <div class="toast" id="toast"></div>
 `;
 
-let cart: Cartridge = brassKey;
+const store = Store.fresh();
+let cart: Cartridge = store.cart;
 let game: Game;
+let gameVersion = -1;
 let map: MapView;
+let currentTab = "play";
 const log = new LogView(el("#log"));
 
 const presenter: Presenter = {
@@ -64,16 +68,32 @@ map = new MapView(
 );
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
-function scheduleSave(): void {
+function scheduleSaveSession(): void {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void saveSession(game.snapshot()), 400);
 }
-function attach(c: Cartridge): void {
-  cart = c;
-  game = new Game(c, presenter);
-  game.onChange = scheduleSave;
+function buildGame(): void {
+  game = new Game(store.cart, presenter);
+  game.onChange = scheduleSaveSession;
+  gameVersion = store.version;
 }
-attach(brassKey);
+async function testFromStart(): Promise<void> {
+  buildGame();
+  log.clear();
+  await game.startFresh();
+  renderHud();
+  selectTab("play");
+}
+buildGame();
+
+const roomEditor = new RoomEditor(store, () => void testFromStart());
+el("#rooms").replaceChildren(roomEditor.root);
+
+store.subscribe(() => {
+  cart = store.cart;
+  if (currentTab === "scripts") renderScripts();
+  if (currentTab === "project") renderProject();
+});
 
 // ── tabs ──────────────────────────────────────────────────────────────────────
 for (const t of document.querySelectorAll<HTMLButtonElement>(".tab")) {
@@ -100,11 +120,12 @@ el("#dpad-toggle").addEventListener("click", () => {
   localStorage.setItem("tapestry:dpad", dpad.hidden ? "0" : "1");
 });
 function selectTab(name: string): void {
+  currentTab = name;
   for (const x of document.querySelectorAll<HTMLElement>(".tab"))
     x.classList.toggle("active", x.dataset.tab === name);
   for (const p of document.querySelectorAll<HTMLElement>(".panel"))
     p.classList.toggle("active", p.dataset.panel === name);
-  if (name === "rooms") renderRooms();
+  if (name === "play" && gameVersion !== store.version) void testFromStart();
   if (name === "scripts") renderScripts();
   if (name === "project") renderProject();
 }
@@ -118,29 +139,7 @@ function renderHud(): void {
   el("#hud-keys").textContent = `⌸ ${s.items.length}`;
 }
 
-// ── Rooms (read-only inspector; editing is the next slice) ─────────────────────
-function renderRooms(): void {
-  const parts = ["<h2>ROOMS</h2>"];
-  for (const [id, room] of Object.entries(cart.rooms)) {
-    parts.push(`<div class="muted">${esc(id)} · ${room.width}×${room.height}</div>`);
-    parts.push(`<pre class="ascii">${esc(overlay(room))}</pre>`);
-  }
-  parts.push(
-    '<p class="muted">Tap-paint editing, add-room and link-room land in the next slice.</p>',
-  );
-  el("#rooms").innerHTML = parts.join("");
-}
-function overlay(room: Room): string {
-  const grid = room.tiles.map((r) => r.split(""));
-  for (const e of room.entities) {
-    const p = e.components.position;
-    const g = e.components.renderable?.glyph;
-    if (!p || !g) continue;
-    const row = grid[p.y];
-    if (row) row[p.x] = g;
-  }
-  return grid.map((r) => r.join("")).join("\n");
-}
+// The Rooms tab is a live RoomEditor mounted above; no render function needed.
 
 // ── Scripts (read-only viewer) ─────────────────────────────────────────────────
 function renderScripts(): void {
@@ -233,12 +232,9 @@ function importCartridge(): void {
         });
         return;
       }
-      attach(data as Cartridge);
-      log.clear();
-      await game.startFresh();
-      renderHud();
+      store.replace(data as Cartridge);
+      await testFromStart();
       void saveSession(game.snapshot());
-      selectTab("play");
     } catch {
       toast("Couldn't read that file", "It wasn't valid JSON.", {
         label: "Try again",
@@ -283,6 +279,9 @@ function toast(
 
 // ── boot ────────────────────────────────────────────────────────────────────────
 async function boot(): Promise<void> {
+  await store.hydrate();
+  cart = store.cart;
+  buildGame();
   const saved = await loadSession<Snapshot>();
   if (saved) {
     try {
