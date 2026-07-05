@@ -1,10 +1,11 @@
 import "./style.css";
-import type { Cartridge, Script, Step } from "@tapestry/schema";
+import type { Cartridge } from "@tapestry/schema";
 import { Game, type Presenter, type Snapshot } from "./game.ts";
 import { LogView } from "./logview.ts";
 import { MapView } from "./mapview.ts";
 import { loadSession, saveSession } from "./persist.ts";
 import { RoomEditor } from "./roomedit.ts";
+import { ScriptEditor } from "./scriptedit.ts";
 import { Store } from "./store.ts";
 
 // The service worker is registered automatically by vite-plugin-pwa
@@ -89,9 +90,14 @@ buildGame();
 const roomEditor = new RoomEditor(store, () => void testFromStart());
 el("#rooms").replaceChildren(roomEditor.root);
 
+const scriptEditor = new ScriptEditor(store, (roomId, entityId) => {
+  roomEditor.focus(roomId, entityId);
+  selectTab("rooms");
+});
+el("#scripts").replaceChildren(scriptEditor.root);
+
 store.subscribe(() => {
   cart = store.cart;
-  if (currentTab === "scripts") renderScripts();
   if (currentTab === "project") renderProject();
 });
 
@@ -126,7 +132,6 @@ function selectTab(name: string): void {
   for (const p of document.querySelectorAll<HTMLElement>(".panel"))
     p.classList.toggle("active", p.dataset.panel === name);
   if (name === "play" && gameVersion !== store.version) void testFromStart();
-  if (name === "scripts") renderScripts();
   if (name === "project") renderProject();
 }
 
@@ -141,45 +146,7 @@ function renderHud(): void {
 
 // The Rooms tab is a live RoomEditor mounted above; no render function needed.
 
-// ── Scripts (read-only viewer) ─────────────────────────────────────────────────
-function renderScripts(): void {
-  const parts = ["<h2>SCRIPTS</h2>"];
-  for (const title of Object.keys(cart.scripts))
-    parts.push(`<button class="list-item" data-script="${esc(title)}">${esc(title)}</button>`);
-  parts.push('<pre class="ascii" id="script-view" style="margin-top:12px"></pre>');
-  const host = el("#scripts");
-  host.innerHTML = parts.join("");
-  for (const b of host.querySelectorAll<HTMLButtonElement>("[data-script]"))
-    b.addEventListener("click", () => {
-      const s = cart.scripts[b.dataset.script ?? ""];
-      if (s) el("#script-view").textContent = renderScript(s);
-    });
-}
-function renderScript(s: Script): string {
-  const out: string[] = [];
-  walk(s.steps, 0, out);
-  return out.join("\n");
-}
-function walk(steps: Step[], depth: number, out: string[]): void {
-  const pad = "  ".repeat(depth);
-  for (const st of steps) {
-    if (st.kind === "line") out.push(`${pad}${st.speaker ? `${st.speaker}: ` : ""}${st.text}`);
-    else if (st.kind === "command") out.push(`${pad}<<${st.command} ${st.args.join(" ")}>>`);
-    else if (st.kind === "if") {
-      out.push(`${pad}if ${st.cond}:`);
-      walk(st.then, depth + 1, out);
-      if (st.else) {
-        out.push(`${pad}else:`);
-        walk(st.else, depth + 1, out);
-      }
-    } else if (st.kind === "choice") {
-      for (const o of st.options) {
-        out.push(`${pad}> ${o.text}${o.if ? ` [${o.if}]` : ""}`);
-        walk(o.steps, depth + 1, out);
-      }
-    }
-  }
-}
+// The Scripts tab is a live ScriptEditor mounted above.
 
 // ── Project (export / import / restart) ────────────────────────────────────────
 function renderProject(): void {

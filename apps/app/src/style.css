@@ -367,3 +367,93 @@ pre.ascii {
   width: 20px;
   height: 20px;
 }
+
+/* Script editor */
+.script-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.group-label {
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  margin: 10px 0 2px;
+}
+.affects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 8px 0;
+}
+.chip-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+  margin: 0;
+}
+.yarn-ta {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0d0b09;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.yarn-err {
+  display: none;
+  color: var(--danger);
+  font-size: 13px;
+  margin: 8px 0;
+}
+.yarn-err.show {
+  display: block;
+}
+.preview-box {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pv-line {
+  line-height: 1.4;
+}
+.pv-narr {
+  color: var(--dim);
+}
+.pv-speaker {
+  color: var(--accent);
+  font-weight: 600;
+}
+.pv-cmd {
+  color: #8fb0a0;
+  font-size: 13px;
+}
+.pv-opt {
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+}
+.pv-nest {
+  margin-left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pv-if {
+  border-left: 2px solid var(--line);
+  padding-left: 8px;
+}
+.pv-iflabel {
+  color: var(--dim);
+  font-size: 12px;
+}

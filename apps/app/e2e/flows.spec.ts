@@ -28,6 +28,13 @@ test("play → restart → tabs stay usable; room editing works", async ({ page 
   await page.click("text=⊙ Select");
   await page.screenshot({ path: shot("04-room-edited") });
 
+  // Script editor: open a dialogue script, confirm the Yarn editor + preview.
+  await page.click('[data-tab="scripts"]');
+  await page.click('button.list-item:has-text("Mara")');
+  await expect(page.locator("textarea.yarn-ta")).toBeVisible();
+  await expect(page.locator(".preview-box")).toBeVisible();
+  await page.screenshot({ path: shot("04b-script-editor") });
+
   // Back to Play — should rebuild from the edits without error.
   await page.click('[data-tab="play"]');
   await expect(page.locator("canvas.map")).toBeVisible();

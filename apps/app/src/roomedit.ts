@@ -39,6 +39,13 @@ export class RoomEditor {
     this.render();
   }
 
+  focus(roomId: string, entityId?: string): void {
+    if (this.cart().rooms[roomId]) this.roomId = roomId;
+    this.selId = entityId ?? null;
+    if (entityId) this.tool = "select";
+    this.render();
+  }
+
   private cart(): Cartridge {
     return this.store.cart;
   }
