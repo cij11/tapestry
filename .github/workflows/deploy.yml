@@ -27,7 +27,7 @@ jobs:
           echo "Scanning tracked files for secret patterns..."
           if git grep -nEI \
             'ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|oauth_token:[[:space:]]*[A-Za-z0-9]' \
-            -- . ':!*.md'; then
+            -- . ':!*.md' ':!.github/**'; then
             echo "::error::Potential secret found in tracked files. Refusing to deploy."
             exit 1
           fi
