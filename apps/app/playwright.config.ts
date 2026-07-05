@@ -12,8 +12,15 @@ export default defineConfig({
   reporter: "line",
   use: {
     baseURL: BASE,
-    ...devices["Pixel 5"], // phone-shaped viewport
   },
+  // Two portrait phones: a normal one and a small one to catch cramped layouts.
+  projects: [
+    { name: "pixel5", use: { ...devices["Pixel 5"] } },
+    {
+      name: "small",
+      use: { viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+    },
+  ],
   webServer: {
     command: `pnpm exec vite build && pnpm exec vite preview --port ${PORT} --strictPort`,
     url: BASE,

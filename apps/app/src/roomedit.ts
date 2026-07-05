@@ -55,7 +55,7 @@ export class RoomEditor {
 
   // ── room bar ────────────────────────────────────────────────────────────────
   private roomBar(): HTMLElement {
-    const bar = div("bar");
+    const bar = div("bar wrap");
     const sel = document.createElement("select");
     sel.className = "sel";
     for (const id of Object.keys(this.cart().rooms)) {

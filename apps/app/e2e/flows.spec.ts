@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-const shot = (name: string) => `e2e/shots/${name}.png`;
-
-test("play → restart → tabs stay usable; room editing works", async ({ page }) => {
+test("play → restart → tabs stay usable; room editing works", async ({ page }, testInfo) => {
+  const shot = (name: string) => `e2e/shots/${testInfo.project.name}/${name}.png`;
   await page.goto("/");
   await expect(page.locator("canvas.map")).toBeVisible();
   await page.screenshot({ path: shot("01-play") });
