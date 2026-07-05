@@ -19,6 +19,13 @@ app.innerHTML = `
         <span class="chip" id="hud-hp"></span>
         <span class="chip" id="hud-keys"></span>
       </div>
+      <button class="dpad-toggle" id="dpad-toggle" aria-label="Toggle dpad">⊕</button>
+      <div class="dpad" id="dpad" hidden>
+        <button class="dbtn up" data-dir="up">▲</button>
+        <button class="dbtn left" data-dir="left">◀</button>
+        <button class="dbtn right" data-dir="right">▶</button>
+        <button class="dbtn down" data-dir="down">▼</button>
+      </div>
     </div>
     <div class="log" id="log"></div>
   </div>
@@ -53,6 +60,7 @@ map = new MapView(
   el<HTMLCanvasElement>(".map"),
   () => game,
   (x, y) => void game.tapTile(x, y),
+  (dx, dy) => void game.inputStep(dx, dy),
 );
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -71,6 +79,26 @@ attach(brassKey);
 for (const t of document.querySelectorAll<HTMLButtonElement>(".tab")) {
   t.addEventListener("click", () => selectTab(t.dataset.tab ?? "play"));
 }
+
+// ── dpad (toggleable); swipe + tap-to-path are wired through MapView ────────────
+const DPAD_DIRS: Record<string, [number, number]> = {
+  up: [0, -1],
+  down: [0, 1],
+  left: [-1, 0],
+  right: [1, 0],
+};
+for (const b of document.querySelectorAll<HTMLButtonElement>(".dbtn")) {
+  b.addEventListener("click", () => {
+    const d = DPAD_DIRS[b.dataset.dir ?? ""];
+    if (d) void game.inputStep(d[0], d[1]);
+  });
+}
+const dpad = el("#dpad");
+dpad.hidden = localStorage.getItem("tapestry:dpad") !== "1";
+el("#dpad-toggle").addEventListener("click", () => {
+  dpad.hidden = !dpad.hidden;
+  localStorage.setItem("tapestry:dpad", dpad.hidden ? "0" : "1");
+});
 function selectTab(name: string): void {
   for (const x of document.querySelectorAll<HTMLElement>(".tab"))
     x.classList.toggle("active", x.dataset.tab === name);

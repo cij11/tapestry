@@ -40,6 +40,7 @@ export class Game {
   private playerMaxHp = 5;
   private seq = 0;
   busy = false;
+  private walking = false;
   onChange: (() => void) | null = null;
 
   constructor(cart: Cartridge, present: Presenter) {
@@ -148,19 +149,124 @@ export class Game {
     return !!room.legend[g]?.solid;
   }
 
-  private entitySolid(e: Live): boolean {
+  // A living creature blocks movement just like a wall — you bump it, you don't
+  // glide onto it. Open doors and dead/removed entities do not block.
+  private blocks(e: Live): boolean {
+    if (e.removed) return false;
     const c = e.components;
-    return !!c.solid && !(c.openable && c.openable.open);
+    if (c.solid && !c.openable?.open) return true;
+    if (c.mortal && c.mortal.hp > 0) return true;
+    return false;
+  }
+
+  private walkable(x: number, y: number): boolean {
+    const room = this.currentRoom();
+    if (!room || this.tileSolid(room, x, y)) return false;
+    const e = this.entityAt(x, y);
+    return !(e && this.blocks(e));
+  }
+
+  // Breadth-first path from the player to (tx,ty) over walkable tiles.
+  private pathTo(tx: number, ty: number): Array<{ x: number; y: number }> | null {
+    const p = this.player.components.position;
+    if (!p) return null;
+    if (p.x === tx && p.y === ty) return [];
+    const key = (x: number, y: number): string => `${x},${y}`;
+    const start = key(p.x, p.y);
+    const prev = new Map<string, string>();
+    const seen = new Set<string>([start]);
+    const queue: Array<[number, number]> = [[p.x, p.y]];
+    const dirs: Array<[number, number]> = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
+    while (queue.length) {
+      const cur = queue.shift();
+      if (!cur) break;
+      for (const [dx, dy] of dirs) {
+        const nx = cur[0] + dx;
+        const ny = cur[1] + dy;
+        const k = key(nx, ny);
+        if (seen.has(k) || !this.walkable(nx, ny)) continue;
+        seen.add(k);
+        prev.set(k, key(cur[0], cur[1]));
+        if (nx === tx && ny === ty) {
+          const path: Array<{ x: number; y: number }> = [];
+          let node: string | undefined = k;
+          while (node && node !== start) {
+            const parts = node.split(",");
+            path.push({ x: Number(parts[0]), y: Number(parts[1]) });
+            node = prev.get(node);
+          }
+          return path.reverse();
+        }
+        queue.push([nx, ny]);
+      }
+    }
+    return null;
+  }
+
+  private async walkPath(path: Array<{ x: number; y: number }>): Promise<void> {
+    for (const s of path) {
+      const p = this.player.components.position;
+      if (!p) break;
+      const dx = s.x - p.x;
+      const dy = s.y - p.y;
+      if (Math.abs(dx) + Math.abs(dy) !== 1) break;
+      await this.step(dx, dy);
+      await this.delay(80);
+    }
+  }
+
+  private delay(ms: number): Promise<void> {
+    return new Promise((r) => setTimeout(r, ms));
   }
 
   // ── input → movement ─────────────────────────────────────────────────────────
+  // Tap a tile to walk there. Tap an occupied tile to walk adjacent and interact.
   async tapTile(x: number, y: number): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.walking) return;
     const p = this.player.components.position;
     if (!p) return;
-    const dx = x - p.x;
-    const dy = y - p.y;
-    if (Math.abs(dx) + Math.abs(dy) !== 1) return; // only adjacent taps act (v1)
+    this.walking = true;
+    try {
+      const target = this.entityAt(x, y);
+      if (target && !target.removed) {
+        if (Math.abs(p.x - x) + Math.abs(p.y - y) === 1) {
+          await this.step(x - p.x, y - p.y);
+          return;
+        }
+        let best: { path: Array<{ x: number; y: number }>; fx: number; fy: number } | null = null;
+        const around: Array<[number, number]> = [
+          [x + 1, y],
+          [x - 1, y],
+          [x, y + 1],
+          [x, y - 1],
+        ];
+        for (const [nx, ny] of around) {
+          if (!this.walkable(nx, ny)) continue;
+          const path = this.pathTo(nx, ny);
+          if (path && (!best || path.length < best.path.length)) best = { path, fx: nx, fy: ny };
+        }
+        if (best) {
+          await this.walkPath(best.path);
+          await this.step(x - best.fx, y - best.fy);
+        }
+        return;
+      }
+      const path = this.pathTo(x, y);
+      if (path) await this.walkPath(path);
+    } finally {
+      this.walking = false;
+      this.change();
+    }
+  }
+
+  // A single directional step from the dpad or a swipe.
+  async inputStep(dx: number, dy: number): Promise<void> {
+    if (this.busy || this.walking) return;
     await this.step(dx, dy);
   }
 
@@ -197,7 +303,7 @@ export class Game {
     const hook = this.resolveHook(e, "onBump");
     if (hook) await this.runScript(hook, e);
 
-    if (e.removed || !this.entitySolid(e)) {
+    if (e.removed || !this.blocks(e)) {
       const exit = e.components.exit;
       if (exit && (!e.components.openable || e.components.openable.open)) {
         await this.enterRoom(exit.to);

@@ -219,3 +219,55 @@ pre.ascii {
 .toast .fix {
   margin-top: 8px;
 }
+
+/* Dpad + swipe controls */
+.dpad-toggle {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 20px;
+  cursor: pointer;
+}
+.dpad {
+  position: absolute;
+  right: 10px;
+  bottom: 58px;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 4px;
+  opacity: 0.9;
+}
+.dpad[hidden] {
+  display: none;
+}
+.dbtn {
+  background: rgba(20, 16, 14, 0.82);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 18px;
+  cursor: pointer;
+}
+.dbtn:active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.dbtn.up {
+  grid-area: 1 / 2;
+}
+.dbtn.left {
+  grid-area: 2 / 1;
+}
+.dbtn.right {
+  grid-area: 2 / 3;
+}
+.dbtn.down {
+  grid-area: 3 / 2;
+}

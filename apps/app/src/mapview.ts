@@ -26,26 +26,47 @@ export class MapView {
     private canvas: HTMLCanvasElement,
     getGame: () => Game,
     onTap: (x: number, y: number) => void,
+    onSwipe: (dx: number, dy: number) => void,
   ) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("no 2d context");
     this.ctx = ctx;
     this.getGame = getGame;
 
+    let dnX = 0;
+    let dnY = 0;
+    let dnCol = 0;
+    let dnRow = 0;
     canvas.addEventListener("pointerdown", (e) => {
-      const r = canvas.getBoundingClientRect();
-      const px = (e.clientX - r.left) * (canvas.width / r.width);
-      const py = (e.clientY - r.top) * (canvas.height / r.height);
-      const { cell, ox, oy } = this.layout;
-      const col = Math.floor((px - ox) / cell);
-      const row = Math.floor((py - oy) / cell);
-      onTap(col, row);
+      dnX = e.clientX;
+      dnY = e.clientY;
+      const t = this.tileAt(e.clientX, e.clientY);
+      dnCol = t.col;
+      dnRow = t.row;
+    });
+    canvas.addEventListener("pointerup", (e) => {
+      const dx = e.clientX - dnX;
+      const dy = e.clientY - dnY;
+      if (Math.hypot(dx, dy) > 26) {
+        if (Math.abs(dx) > Math.abs(dy)) onSwipe(dx > 0 ? 1 : -1, 0);
+        else onSwipe(0, dy > 0 ? 1 : -1);
+      } else {
+        onTap(dnCol, dnRow);
+      }
     });
 
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(canvas);
     this.resize();
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private tileAt(clientX: number, clientY: number): { col: number; row: number } {
+    const r = this.canvas.getBoundingClientRect();
+    const px = (clientX - r.left) * (this.canvas.width / r.width);
+    const py = (clientY - r.top) * (this.canvas.height / r.height);
+    const { cell, ox, oy } = this.layout;
+    return { col: Math.floor((px - ox) / cell), row: Math.floor((py - oy) / cell) };
   }
 
   private resize(): void {
