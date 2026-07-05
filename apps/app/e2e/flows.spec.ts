@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test";
+
+const shot = (name: string) => `e2e/shots/${name}.png`;
+
+test("play → restart → tabs stay usable; room editing works", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("canvas.map")).toBeVisible();
+  await page.screenshot({ path: shot("01-play") });
+
+  // Restart from Project, then immediately navigate — the toast must NOT block tabs.
+  await page.click('[data-tab="project"]');
+  await page.click("#p-restart");
+  await page.screenshot({ path: shot("02-after-restart") });
+  await page.click('[data-tab="rooms"]', { timeout: 4000 });
+  await expect(page.locator('.panel[data-panel="rooms"]')).toBeVisible();
+  await page.screenshot({ path: shot("03-rooms-editor") });
+
+  // Add a room, paint a wall, stamp an NPC.
+  await page.click("text=＋ Room");
+  await page.click("text=▓ Wall");
+  const canvas = page.locator("canvas.edit-canvas");
+  await expect(canvas).toBeVisible();
+  const box = await canvas.boundingBox();
+  if (box) {
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    await page.click("text=K NPC");
+    await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.35);
+  }
+  await page.click("text=⊙ Select");
+  await page.screenshot({ path: shot("04-room-edited") });
+
+  // Back to Play — should rebuild from the edits without error.
+  await page.click('[data-tab="play"]');
+  await expect(page.locator("canvas.map")).toBeVisible();
+  await page.screenshot({ path: shot("05-play-again") });
+});

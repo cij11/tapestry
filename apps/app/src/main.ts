@@ -267,14 +267,18 @@ function toast(
     (fix
       ? `<div class="fix"><button class="btn accent" id="toast-fix">${esc(fix.label)}</button></div>`
       : "");
+  const dismiss = (): void => t.classList.remove("show", "actionable");
   t.classList.add("show");
+  t.classList.toggle("actionable", !!fix);
+  t.onclick = dismiss; // tap anywhere on the toast to dismiss
   if (fix)
-    el("#toast-fix").addEventListener("click", () => {
-      t.classList.remove("show");
+    el("#toast-fix").addEventListener("click", (e) => {
+      e.stopPropagation();
+      dismiss();
       fix.action();
     });
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), fix ? 8000 : 3500);
+  toastTimer = setTimeout(dismiss, fix ? 8000 : 3000);
 }
 
 // ── boot ────────────────────────────────────────────────────────────────────────

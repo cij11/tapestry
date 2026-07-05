@@ -176,6 +176,8 @@ pre.ascii {
   border-top: 1px solid var(--line);
   background: var(--panel);
   padding-bottom: env(safe-area-inset-bottom);
+  position: relative;
+  z-index: 40;
 }
 .tab {
   flex: 1;
@@ -210,11 +212,15 @@ pre.ascii {
   padding: 12px 14px;
   font-size: 14px;
   z-index: 20;
-  transform: translateY(140%);
+  pointer-events: none;
+  transform: translateY(160%);
   transition: transform 0.2s ease;
 }
 .toast.show {
   transform: translateY(0);
+}
+.toast.actionable {
+  pointer-events: auto;
 }
 .toast .fix {
   margin-top: 8px;
