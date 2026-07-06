@@ -565,6 +565,18 @@ body.hints-off p.muted {
 .block-row.wrapblock {
   flex-wrap: wrap;
 }
+.grip {
+  cursor: grab;
+  color: var(--dim);
+  font-size: 13px;
+  padding: 0 5px;
+  touch-action: none;
+  user-select: none;
+}
+.block.dragging {
+  opacity: 0.55;
+  outline: 1px dashed var(--accent);
+}
 .block-nest {
   display: flex;
   flex-direction: column;

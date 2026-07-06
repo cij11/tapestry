@@ -76,6 +76,7 @@ function blockList(steps: Step[], store: Store, vocab: Vocab): HTMLElement {
     box.append(blockCard(st, steps, i, store, vocab));
   });
   box.append(addBar(steps, store, vocab));
+  enableDrag(box, steps, store);
   return box;
 }
 
@@ -103,10 +104,15 @@ function blockCard(st: Step, parent: Step[], i: number, store: Store, vocab: Voc
   return card;
 }
 
-// Inline ↑ ↓ ✕ cluster, pushed to the right of a row (no reserved space).
+// Inline grip + ↑ ↓ ✕ cluster, pushed to the right of a row.
 function controls(parent: Step[], i: number, store: Store): HTMLElement {
   const c = div("ctl");
+  const grip = document.createElement("span");
+  grip.className = "grip";
+  grip.textContent = "⠿";
+  grip.title = "drag to reorder";
   c.append(
+    grip,
     iconBtn("↑", () => {
       if (i > 0) store.edit(() => swap(parent, i, i - 1));
     }),
@@ -116,6 +122,58 @@ function controls(parent: Step[], i: number, store: Store): HTMLElement {
     iconBtn("✕", () => store.edit(() => parent.splice(i, 1))),
   );
   return c;
+}
+
+// Touch-friendly drag reordering of the direct .block children of a list.
+function enableDrag(box: HTMLElement, steps: Step[], store: Store): void {
+  const cards = (): HTMLElement[] =>
+    [...box.children].filter(
+      (c): c is HTMLElement => c instanceof HTMLElement && c.classList.contains("block"),
+    );
+  let dragging: HTMLElement | null = null;
+  let startIndex = -1;
+
+  box.addEventListener("pointerdown", (e) => {
+    const grip = (e.target as HTMLElement).closest(".grip");
+    const card = grip?.closest(".block") as HTMLElement | null;
+    if (!grip || !card || card.parentElement !== box) return;
+    dragging = card;
+    startIndex = cards().indexOf(card);
+    card.classList.add("dragging");
+    grip.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  box.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    e.preventDefault();
+    const y = e.clientY;
+    let target: HTMLElement | null = null;
+    for (const sib of cards()) {
+      if (sib === dragging) continue;
+      const r = sib.getBoundingClientRect();
+      if (y < r.top + r.height / 2) {
+        target = sib;
+        break;
+      }
+    }
+    box.insertBefore(dragging, target ?? box.querySelector(".addbar"));
+  });
+
+  const end = (): void => {
+    if (!dragging) return;
+    dragging.classList.remove("dragging");
+    const finalIndex = cards().indexOf(dragging);
+    dragging = null;
+    if (finalIndex >= 0 && finalIndex !== startIndex) {
+      store.edit(() => {
+        const moved = steps.splice(startIndex, 1)[0];
+        if (moved) steps.splice(finalIndex, 0, moved);
+      });
+    }
+  };
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", end);
 }
 
 // ── line ─────────────────────────────────────────────────────────────────────
