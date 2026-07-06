@@ -357,6 +357,7 @@ export class Game {
   private async bump(e: Live, tx: number, ty: number): Promise<void> {
     const hook = this.resolveHook(e, "onBump");
     if (hook) await this.runScript(hook, e);
+    const interacted = hook !== undefined; // a script ran → this was an interaction, not a wall
 
     const portal = e.components.portal;
     if (portal?.link) {
@@ -379,8 +380,8 @@ export class Game {
         p.y = ty;
       }
       this.present.redraw();
-    } else {
-      this.present.shake(3);
+    } else if (!interacted) {
+      this.present.shake(3); // only "thunk" a solid thing that has no script
     }
 
     // hostile retaliation (script-driven combat, no separate system in v1)
