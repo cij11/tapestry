@@ -1,4 +1,5 @@
 import type { Cartridge, Step } from "@tapestry/schema";
+import { blocksView, collectVocab } from "./blockedit.ts";
 import type { Store } from "./store.ts";
 import { parse, serialize, YarnError } from "./yarn.ts";
 
@@ -14,6 +15,7 @@ export class ScriptEditor {
   private sel: string | null = null;
   private query = "";
   private help = false;
+  private mode: "blocks" | "yarn" = "blocks";
 
   constructor(
     private store: Store,
@@ -118,6 +120,10 @@ export class ScriptEditor {
         this.render();
       }),
       rowLabel(title),
+      btn(this.mode === "blocks" ? "</> Yarn" : "▦ Blocks", () => {
+        this.mode = this.mode === "blocks" ? "yarn" : "blocks";
+        this.render();
+      }),
     );
     wrap.append(bar);
     if (!script) return wrap;
@@ -130,6 +136,11 @@ export class ScriptEditor {
       for (const r of refs)
         strip.append(btn(r.label, () => this.onJump(r.roomId, r.entityId), false, "chip-btn"));
       wrap.append(strip);
+    }
+
+    if (this.mode === "blocks") {
+      wrap.append(blocksView(script, this.store, collectVocab(this.cart())));
+      return wrap;
     }
 
     const err = div("yarn-err");

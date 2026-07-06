@@ -38,11 +38,12 @@ test("play → restart → tabs stay usable; room editing works", async ({ page 
   await page.click("text=? Yarn");
   await expect(page.locator(".preview-box")).toBeVisible();
   await page.click("text=? Yarn");
-  await page.click('[data-tab="scripts"]');
   await page.click('button.list-item:has-text("Mara")');
+  await expect(page.locator(".blocklist").first()).toBeVisible(); // Blocks mode is default
+  await page.screenshot({ path: shot("04b-script-blocks") });
+  await page.click('button:has-text("Yarn")'); // toggle to raw Yarn
   await expect(page.locator("textarea.yarn-ta")).toBeVisible();
-  await expect(page.locator(".preview-box")).toBeVisible();
-  await page.screenshot({ path: shot("04b-script-editor") });
+  await page.screenshot({ path: shot("04c-script-yarn") });
 
   // Back to Play — should rebuild from the edits without error.
   await page.click('[data-tab="play"]');

@@ -502,6 +502,163 @@ body.hints-off p.muted {
   font-size: 13px;
 }
 
+/* Block editor */
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.blocklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.block {
+  position: relative;
+  border: 1px solid var(--line);
+  border-left-width: 2px;
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: var(--panel);
+}
+.block-line {
+  border-left-color: #6fb3c0;
+}
+.block-command {
+  border-left-color: #8fb0a0;
+}
+.block-if {
+  border-left-color: var(--dim);
+}
+.block-choice {
+  border-left-color: var(--accent);
+}
+.block-ctl {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  gap: 1px;
+}
+.icon-btn {
+  background: none;
+  border: none;
+  color: var(--dim);
+  font-size: 12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.icon-btn:active {
+  color: var(--accent);
+}
+.block-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 62px;
+}
+.block-row.wrapblock {
+  flex-wrap: wrap;
+}
+.block-nest {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.block-nest .blocklist,
+.choice-opt {
+  margin-left: 10px;
+  border-left: 1px dashed var(--line);
+  padding-left: 8px;
+}
+.choice-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.blk-tag {
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.blk-sel {
+  background: #0d0b09;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 6px;
+  font: inherit;
+  font-size: 12px;
+  max-width: 42vw;
+}
+.blk-text {
+  flex: 1;
+  min-width: 60px;
+  background: #0d0b09;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+}
+.blk-text.num {
+  flex: 0 1 72px;
+  min-width: 40px;
+}
+.blk-text.wide {
+  flex: none;
+  width: 100%;
+}
+.block-line-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 62px;
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cond {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chiprow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.chiprow .chip-btn {
+  padding: 2px 7px;
+  font-size: 10px;
+}
+.addbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.addbar .btn,
+.block .btn {
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+.varbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
 /* Build/version badge (bottom-left) */
 .build {
   position: fixed;
