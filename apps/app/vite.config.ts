@@ -1,11 +1,21 @@
+import { execSync } from "node:child_process";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // base is the GitHub Pages project subpath; overridable for local/other hosts.
 const base = process.env.TAPESTRY_BASE ?? "/tapestry/";
 
+function buildTag(): string {
+  try {
+    return execSync("git rev-parse --short HEAD").toString().trim();
+  } catch {
+    return "dev";
+  }
+}
+
 export default defineConfig({
   base,
+  define: { __BUILD__: JSON.stringify(buildTag()) },
   server: { host: true },
   plugins: [
     VitePWA({

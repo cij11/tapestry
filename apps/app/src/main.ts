@@ -8,6 +8,8 @@ import { RoomEditor } from "./roomedit.ts";
 import { ScriptEditor } from "./scriptedit.ts";
 import { Store } from "./store.ts";
 
+declare const __BUILD__: string; // injected by vite (git short hash)
+
 // The service worker is registered automatically by vite-plugin-pwa
 // (registerType: "autoUpdate", injectRegister: "auto").
 
@@ -42,6 +44,7 @@ app.innerHTML = `
     <button class="tab" data-tab="project"><span class="ico">⋯</span>Project</button>
   </nav>
   <div class="toast" id="toast"></div>
+  <div class="build" id="build"></div>
 `;
 
 const store = Store.fresh();
@@ -340,6 +343,7 @@ async function boot(): Promise<void> {
   renderHud();
 }
 applyHints();
+el("#build").textContent = `build ${__BUILD__}`;
 void boot();
 
 // ── tiny DOM helpers ─────────────────────────────────────────────────────────────
