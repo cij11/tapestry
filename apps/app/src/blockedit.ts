@@ -6,7 +6,7 @@ import type { Store } from "./store.ts";
 // text, choice labels). No Yarn syntax, no phone-keyboard fights.
 
 const REFS = ["self", "player", "target", "held"];
-const COMMANDS = ["set", "damage", "give", "take", "goto", "run", "remove"];
+const COMMANDS = ["set", "damage", "give", "take", "enter", "run", "remove"];
 const OPS = [">", "<", ">=", "<=", "==", "!="];
 const COMPONENT_FIELDS: Record<string, string[]> = {
   openable: ["open", "locked"],
@@ -88,7 +88,7 @@ function addBar(steps: Step[], store: Store, vocab: Vocab): HTMLElement {
   add("+ Line", () => ({ kind: "line", speaker: "Narrator", text: "" }));
   add("+ Set", () => ({ kind: "command", command: "set", args: [firstVar, "true"] }));
   add("+ Give", () => ({ kind: "command", command: "give", args: [vocab.refs[0] ?? "self"] }));
-  add("+ Go to", () => ({ kind: "command", command: "goto", args: [vocab.rooms[0] ?? ""] }));
+  add("+ Enter", () => ({ kind: "command", command: "enter", args: [vocab.rooms[0] ?? ""] }));
   add("+ If", () => ({ kind: "if", cond: firstVar, then: [] }));
   add("+ Choice", () => ({ kind: "choice", options: [{ text: "option", steps: [] }] }));
   return bar;
@@ -96,8 +96,17 @@ function addBar(steps: Step[], store: Store, vocab: Vocab): HTMLElement {
 
 function blockCard(st: Step, parent: Step[], i: number, store: Store, vocab: Vocab): HTMLElement {
   const card = div(`block block-${st.kind}`);
-  const ctl = div("block-ctl");
-  ctl.append(
+  if (st.kind === "line") card.append(lineBody(st, parent, i, store, vocab));
+  else if (st.kind === "command") card.append(commandBody(st, parent, i, store, vocab));
+  else if (st.kind === "if") card.append(ifBody(st, parent, i, store, vocab));
+  else card.append(choiceBody(st, parent, i, store, vocab));
+  return card;
+}
+
+// Inline ↑ ↓ ✕ cluster, pushed to the right of a row (no reserved space).
+function controls(parent: Step[], i: number, store: Store): HTMLElement {
+  const c = div("ctl");
+  c.append(
     iconBtn("↑", () => {
       if (i > 0) store.edit(() => swap(parent, i, i - 1));
     }),
@@ -106,38 +115,40 @@ function blockCard(st: Step, parent: Step[], i: number, store: Store, vocab: Voc
     }),
     iconBtn("✕", () => store.edit(() => parent.splice(i, 1))),
   );
-  card.append(ctl);
-  if (st.kind === "line") card.append(lineBody(st, store, vocab));
-  else if (st.kind === "command") card.append(commandBody(st, store, vocab));
-  else if (st.kind === "if") card.append(ifBody(st, store, vocab));
-  else card.append(choiceBody(st, store, vocab));
-  return card;
+  return c;
 }
 
 // ── line ─────────────────────────────────────────────────────────────────────
-function lineBody(st: { speaker?: string; text: string }, store: Store, vocab: Vocab): HTMLElement {
-  const box = div("block-line-body");
-  const top = div("block-row");
-  top.append(
-    tag("💬"),
+function lineBody(
+  st: { speaker?: string; text: string },
+  parent: Step[],
+  i: number,
+  store: Store,
+  vocab: Vocab,
+): HTMLElement {
+  const row = div("block-row");
+  row.append(
     speakerPick(st.speaker ?? "Narrator", store, vocab, (v) => {
       st.speaker = v;
     }),
+    yt(":"),
+    textField(st.text, store, (v) => (st.text = v), "grow"),
+    controls(parent, i, store),
   );
-  box.append(top);
-  box.append(textField(st.text, store, (v) => (st.text = v), "wide"));
-  return box;
+  return row;
 }
 
 // ── command ──────────────────────────────────────────────────────────────────
 function commandBody(
   st: { command: string; args: string[] },
+  parent: Step[],
+  i: number,
   store: Store,
   vocab: Vocab,
 ): HTMLElement {
   const row = div("block-row wrapblock");
-  row.append(tag("⚙"));
   row.append(
+    yt("<<"),
     pick(COMMANDS, st.command, (v) =>
       store.edit(() => {
         st.command = v;
@@ -146,6 +157,7 @@ function commandBody(
     ),
   );
   for (const w of argWidgets(st, store, vocab)) row.append(w);
+  row.append(yt(">>"), controls(parent, i, store));
   return row;
 }
 
@@ -156,6 +168,7 @@ function defaultArgs(command: string, vocab: Vocab): string[] {
       return [v, "true"];
     case "damage":
       return ["self", "1"];
+    case "enter":
     case "goto":
       return [vocab.rooms[0] ?? ""];
     case "run":
@@ -181,6 +194,7 @@ function argWidgets(
         pick(vocab.refs, st.args[0] ?? "self", (v) => store.edit(() => set(0, v))),
         textField(st.args[1] ?? "1", store, (v) => set(1, v), "num"),
       ];
+    case "enter":
     case "goto":
       return [pick(vocab.rooms, st.args[0] ?? "", (v) => store.edit(() => set(0, v)))];
     case "run":
@@ -241,44 +255,60 @@ function setWidgets(
 // ── if ───────────────────────────────────────────────────────────────────────
 function ifBody(
   st: { cond: string; then: Step[]; else?: Step[] },
+  parent: Step[],
+  i: number,
   store: Store,
   vocab: Vocab,
 ): HTMLElement {
   const box = div("block-nest");
   const head = div("block-row wrapblock");
-  head.append(tag("? if"));
-  head.append(condBuilder(st.cond, store, vocab, (v) => (st.cond = v)));
+  head.append(
+    yt("<<if"),
+    condBuilder(st.cond, store, vocab, (v) => (st.cond = v)),
+    yt(">>"),
+    controls(parent, i, store),
+  );
   box.append(head);
   box.append(blockList(st.then, store, vocab));
   if (st.else) {
-    box.append(tag("else"));
+    box.append(yt("<<else>>"));
     box.append(blockList(st.else, store, vocab));
   } else {
     box.append(btn("+ else", () => store.edit(() => (st.else = []))));
   }
+  box.append(yt("<<endif>>"));
   return box;
 }
 
 // ── choice ─────────────────────────────────────────────────────────────────────
 function choiceBody(
   st: { options: { text: string; if?: string; steps: Step[] }[] },
+  parent: Step[],
+  i: number,
   store: Store,
   vocab: Vocab,
 ): HTMLElement {
   const box = div("block-nest");
-  box.append(tag("◇ choice"));
-  st.options.forEach((o, i) => {
+  const head = div("block-row");
+  head.append(yt("◇ choice"), controls(parent, i, store));
+  box.append(head);
+  st.options.forEach((o, j) => {
     const opt = div("choice-opt");
-    const head = div("block-row wrapblock");
-    head.append(tag("▸"));
-    head.append(textField(o.text, store, (v) => (o.text = v)));
-    head.append(iconBtn("✕", () => store.edit(() => st.options.splice(i, 1))));
-    opt.append(head);
+    const orow = div("block-row");
+    orow.append(
+      yt("->"),
+      textField(o.text, store, (v) => (o.text = v), "grow"),
+      iconBtn("✕", () => store.edit(() => st.options.splice(j, 1))),
+    );
+    opt.append(orow);
     if (o.if !== undefined) {
       const guard = div("block-row wrapblock");
-      guard.append(tag("if"));
-      guard.append(condBuilder(o.if, store, vocab, (v) => (o.if = v || undefined)));
-      guard.append(iconBtn("✕", () => store.edit(() => (o.if = undefined))));
+      guard.append(
+        yt("<<if"),
+        condBuilder(o.if, store, vocab, (v) => (o.if = v || undefined)),
+        yt(">>"),
+        iconBtn("✕", () => store.edit(() => (o.if = undefined))),
+      );
       opt.append(guard);
     } else {
       opt.append(
@@ -396,6 +426,13 @@ function div(cls: string): HTMLElement {
 function tag(text: string): HTMLElement {
   const s = document.createElement("span");
   s.className = "blk-tag";
+  s.textContent = text;
+  return s;
+}
+// Yarn punctuation shown around the editable widgets, so blocks teach the syntax.
+function yt(text: string): HTMLElement {
+  const s = document.createElement("span");
+  s.className = "yt";
   s.textContent = text;
   return s;
 }

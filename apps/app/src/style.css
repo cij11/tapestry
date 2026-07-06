@@ -506,19 +506,18 @@ body.hints-off p.muted {
 .blocks {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 .blocklist {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 .block {
-  position: relative;
   border: 1px solid var(--line);
   border-left-width: 2px;
-  border-radius: 8px;
-  padding: 6px 8px;
+  border-radius: 7px;
+  padding: 4px 6px;
   background: var(--panel);
 }
 .block-line {
@@ -533,20 +532,25 @@ body.hints-off p.muted {
 .block-choice {
   border-left-color: var(--accent);
 }
-.block-ctl {
-  position: absolute;
-  top: 3px;
-  right: 3px;
+.ctl {
   display: flex;
-  gap: 1px;
+  gap: 0;
+  margin-left: auto;
+}
+.yt {
+  color: var(--dim);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  opacity: 0.6;
+  white-space: nowrap;
 }
 .icon-btn {
   background: none;
   border: none;
   color: var(--dim);
-  font-size: 12px;
-  width: 22px;
-  height: 22px;
+  font-size: 11px;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
   cursor: pointer;
 }
@@ -556,8 +560,7 @@ body.hints-off p.muted {
 .block-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-right: 62px;
+  gap: 4px;
 }
 .block-row.wrapblock {
   flex-wrap: wrap;
@@ -569,9 +572,9 @@ body.hints-off p.muted {
 }
 .block-nest .blocklist,
 .choice-opt {
-  margin-left: 10px;
+  margin-left: 8px;
   border-left: 1px dashed var(--line);
-  padding-left: 8px;
+  padding-left: 6px;
 }
 .choice-opt {
   display: flex;
@@ -594,15 +597,19 @@ body.hints-off p.muted {
   max-width: 42vw;
 }
 .blk-text {
-  flex: 1;
-  min-width: 60px;
+  flex: 0 1 auto;
+  min-width: 56px;
   background: #0d0b09;
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 6px;
-  padding: 6px 8px;
+  padding: 4px 7px;
   font: inherit;
   font-size: 13px;
+}
+.blk-text.grow {
+  flex: 1;
+  min-width: 90px;
 }
 .blk-text.num {
   flex: 0 1 72px;

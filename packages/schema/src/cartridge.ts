@@ -21,8 +21,9 @@ export type CommandName =
   | "take" // take <item> [from <inv>]         out of an inventory
   | "spawn" // spawn <template> at <x> <y>      instantiate an entity
   | "remove" // remove <target>                  delete an entity
-  | "goto" // goto <room>                      move the player; runs room onEnter
-  | "run"; // run <script>                     invoke another script
+  | "enter" // enter <room>                     move the player to a room; runs onEnter
+  | "goto" // deprecated alias for "enter" (Yarn's <<jump>> is a node jump, not a room)
+  | "run"; // run <script>                     invoke another script (Yarn-style node call)
 // reserved (named, UNBUILT — the discipline): 'move', 'roll'
 
 // ── Components (CAPPED at 16 — state as data, from a known set) ─────────────────

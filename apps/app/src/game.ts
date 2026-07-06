@@ -576,7 +576,8 @@ export class Game {
         }
         return;
       }
-      case "goto":
+      case "enter":
+      case "goto": // alias — older content used "goto"
         await this.enterRoom(a(0));
         return;
       case "run":
